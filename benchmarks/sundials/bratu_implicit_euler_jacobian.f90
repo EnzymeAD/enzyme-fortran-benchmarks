@@ -11,8 +11,9 @@
 !   G(u) = u - u_old - dt * f(u) = 0
 !
 ! with Newton's method using an assembled tridiagonal Jacobian, built either
-! column by column with Enzyme forward mode on the residual routine (adjoint)
-! or by a reference hand-derived formula, followed by a direct tridiagonal
+! with Enzyme forward mode on the residual routine (adjoint) or by a
+! reference hand-derived JVP, both assembled with the same three-colour
+! scheme, followed by a direct tridiagonal
 ! solve. This mirrors what a stiff ODE solver such as DVODE with MF = 21
 ! asks of a user jac routine: Enzyme differentiates the model, not the
 ! integrator. The primal run times the residual evaluation itself. For
@@ -62,7 +63,7 @@ contains
     real(dp), intent(in) :: dx, lambda
     real(dp), intent(in) :: u(n)
     real(dp), intent(out) :: jac(n, n)
-    real(dp) :: v(n), columns(3, n)
+    real(dp) :: v(n), columns(n, 3)
     integer :: c, j
 
     ! Three colours for the tridiagonal sparsity pattern: propagate the
@@ -70,16 +71,19 @@ contains
     ! (one per residue class mod 3) and decompress. Column i has colour
     ! mod(i - 1, 3) + 1, and consecutive columns j-1, j, j+1 always have
     ! distinct colours, so each product recovers exactly one entry per row.
+    ! Products are stored transposed so each row's three entries are read
+    ! contiguously.
     jac = 0.0_dp
     do c = 1, 3
       v = 0.0_dp
       v(c::3) = 1.0_dp
-      call jacobian_vector_product_ad(n, dx, lambda, u, v, columns(c, :))
+      call jacobian_vector_product_ad(n, dx, lambda, u, v, columns(:, c))
     end do
     do j = 1, n
-      jac(j, j) = columns(mod(j - 1, 3) + 1, j)
-      if (j > 1) jac(j, j - 1) = columns(mod(j - 2, 3) + 1, j)
-      if (j < n) jac(j, j + 1) = columns(mod(j, 3) + 1, j)
+      c = mod(j - 1, 3) + 1
+      jac(j, j) = columns(j, c)
+      if (j > 1) jac(j, j - 1) = columns(j, mod(c + 1, 3) + 1)
+      if (j < n) jac(j, j + 1) = columns(j, mod(c, 3) + 1)
     end do
   end subroutine jacobian_ad
 
