@@ -1,0 +1,160 @@
+name: Benchmarks
+
+# Mirrors Enzyme's MLIR workflow (.github/workflows/enzyme-mlir.yml in
+# EnzymeAD/Enzyme): the same runner, container and pinned LLVM, built from
+# source with flang and plugin support. Against that LLVM, Enzyme's
+# ENZYME_FLANG=ON also builds FlangEnzymeMLIR, the plugin for flang's FIR/MLIR
+# pipeline, which FlangEnzyme loads alongside itself.
+
+on:
+  push:
+    branches:
+    - main
+  pull_request:
+    branches:
+    - main
+  merge_group:
+  workflow_dispatch:
+    inputs:
+      enzyme-ref:
+        description: 'Enzyme branch, tag or commit to benchmark'
+        default: 'main'
+
+concurrency:
+  # Skip intermediate builds: always.
+  # Cancel intermediate builds: only if it is a pull request build.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ startsWith(github.ref, 'refs/pull/') }}
+
+jobs:
+  bench-linux:
+    name: Benchmarks ${{ matrix.build }} ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+
+    strategy:
+      fail-fast: false
+      matrix:
+        build: ["Release"]
+        llbuild: ["Release"]
+        os: [linux-x86-n4-32]
+
+    timeout-minutes: 500
+
+    env:
+      # Part of the cache key, so a change here rebuilds LLVM.
+      # Enzyme's MLIR workflow plus lld, which the OpenAD benchmarks link with.
+      LLVM_CMAKE_ARGS: >-
+        -DLLVM_ENABLE_PROJECTS=llvm;clang;mlir;flang;lld;clang-tools-extra
+        -DLLVM_ENABLE_RUNTIMES=openmp
+        -DLLVM_ENABLE_ASSERTIONS=ON -DLLVM_TARGETS_TO_BUILD=X86
+        -DFLANG_PLUGIN_SUPPORT=ON
+        -DLLVM_USE_LINKER=gold -DLLVM_PARALLEL_LINK_JOBS=2 -DLLVM_PARALLEL_COMPILE_JOBS=16
+        -DCLANG_ENABLE_STATIC_ANALYZER=OFF -DCLANG_ENABLE_ARCMT=OFF
+        -DCLANG_TIDY_ENABLE_STATIC_ANALYZER=OFF -DCLANG_TIDY_ENABLE_QUERY_BASED_CUSTOM_CHECKS=ON
+        -DCLANG_ENABLE_CLANGD=OFF -DCLANG_TOOLS_EXTRA_INCLUDE_TESTS=OFF
+        -DLLVM_OPTIMIZED_TABLEGEN=ON
+
+    container:
+      image: ${{ (contains(matrix.os, 'linux') && 'ghcr.io/enzymead/reactant-docker-images@sha256:91e1edb7a7c869d5a70db06e417f22907be0e67ca86641d48adcea221fedc674' ) || '' }}
+
+    steps:
+    - name: Install dependencies
+      run: |
+          apt-get update
+          apt-get install -y binutils ninja-build cmake gcc g++ python3 python3-dev libnetcdf-dev libnetcdff-dev
+
+    - name: Checkout benchmarks repository
+      uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+      with:
+        persist-credentials: false
+        submodules: true
+        path: 'enzyme-fortran-benchmarks'
+
+    - name: Checkout Enzyme repository
+      uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+      with:
+        persist-credentials: false
+        repository: 'EnzymeAD/Enzyme'
+        ref: ${{ inputs.enzyme-ref || 'main' }}
+        path: 'Enzyme'
+
+    - name: Checkout LLVM repository
+      uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+      with:
+        persist-credentials: false
+        repository: 'llvm/llvm-project'
+        # Keep in sync with Enzyme's MLIR workflow.
+        ref: '8823cdce1b565e01cb47f89c30f51a0e0ec32d6a'
+        path: 'llvm-project'
+
+    - name: Set BASE_DIR
+      # We have to use `${GITHUB_WORKSPACE}` instead of `github.workspace` because GitHub
+      # is terrible and the two don't match inside containers:
+      # https://github.com/actions/runner/issues/2058
+      run: |
+        BASE_DIR=${GITHUB_WORKSPACE}
+        # Make sure this directory exists, for good measure
+        ls -lhrt "${BASE_DIR}"/enzyme-fortran-benchmarks
+        ls -lhrt "${BASE_DIR}"/Enzyme
+        ls -lhrt "${BASE_DIR}"/llvm-project
+        echo "BASE_DIR=${BASE_DIR}" >> ${GITHUB_ENV}
+
+    - name: Get MLIR commit hash
+      id: mlir-commit
+      working-directory: 'llvm-project'
+      run: |
+        echo "sha_short=$(git rev-parse --short HEAD)" >> $GITHUB_OUTPUT
+        echo "config_hash=$(printf '%s' "${LLVM_CMAKE_ARGS}" | sha256sum | cut -c1-8)" >> $GITHUB_OUTPUT
+
+    - name: Cache MLIR
+      id: cache-mlir
+      uses: wsmoses/gcp-cache@main
+      with:
+        path: ${{ env.BASE_DIR }}/llvm-project/mlir-build
+        key: ${{ matrix.llbuild }}-${{ matrix.os }}-mlir-${{ steps.mlir-commit.outputs.sha_short }}-${{ steps.mlir-commit.outputs.config_hash }}
+        gcp-bucket: enzyme-ci-transient
+        # The build tree holds absolute paths, which differ from those in
+        # Enzyme's workspace, so it cannot share the enzyme-mlir/ entries.
+        gcp-prefix: enzyme-fortran-benchmarks/
+
+    - name: MLIR build
+      if: steps.cache-mlir.outputs.cache-hit != 'true'
+      working-directory: ${{ env.BASE_DIR }}/llvm-project
+      env:
+        LLBUILD: ${{ matrix.llbuild }}
+      run: |
+        mkdir mlir-build && cd mlir-build && cmake ../llvm -GNinja -DCMAKE_BUILD_TYPE="${LLBUILD}" ${LLVM_CMAKE_ARGS} && ninja
+
+    - name: Enzyme build
+      working-directory: ${{ env.BASE_DIR }}/Enzyme
+      env:
+        BUILD: ${{ matrix.build }}
+      run: |
+          git rev-parse HEAD
+          mkdir enzyme-build && cd enzyme-build
+          cmake ../enzyme -GNinja -DCMAKE_BUILD_TYPE="${BUILD}" \
+            -DLLVM_DIR="${BASE_DIR}/llvm-project/mlir-build" \
+            -DClang_DIR="${BASE_DIR}/llvm-project/mlir-build/lib/cmake/clang" \
+            -DFlang_DIR="${BASE_DIR}/llvm-project/mlir-build/lib/cmake/flang" \
+            -DENZYME_FLANG=ON -DENZYME_FORTRAN=ON \
+            -DCMAKE_Fortran_COMPILER="${BASE_DIR}/llvm-project/mlir-build/bin/flang"
+          ninja
+          # The FIR plugin, which FlangEnzyme loads from its own directory.
+          ls -lh Enzyme/FlangEnzyme-*.so Enzyme/FlangEnzymeMLIR-*.so
+
+    - name: Configure benchmarks
+      working-directory: ${{ env.BASE_DIR }}/enzyme-fortran-benchmarks
+      run: |
+          cmake -G Ninja -S . -B build \
+            -DCMAKE_Fortran_COMPILER="${BASE_DIR}/llvm-project/mlir-build/bin/flang" \
+            -DLLVM_DIR="${BASE_DIR}/llvm-project/mlir-build/lib/cmake/llvm" \
+            -DENZYME_BENCH_LIT_EXECUTABLE="${BASE_DIR}/llvm-project/mlir-build/bin/llvm-lit" \
+            -DEnzyme_BINARY_DIR="${BASE_DIR}/Enzyme/enzyme-build"
+
+    - name: Run benchmarks
+      working-directory: ${{ env.BASE_DIR }}/enzyme-fortran-benchmarks
+      run: cmake --build build --target bench-enzyme-fortran
+
+    - name: Results
+      working-directory: ${{ env.BASE_DIR }}/enzyme-fortran-benchmarks
+      run: ./bench.sh
