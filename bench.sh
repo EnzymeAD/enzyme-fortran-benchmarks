@@ -207,7 +207,7 @@ if [ "${TABLE_MODE}" -ne 0 ]; then
     eval "bench_list=(\"\${TABLE1_BENCHMARKS[@]}\")"
     eval_count="${#TABLE1_BENCHMARKS[@]}"
     count_col="Krylov iterations"
-    label="tab:bench:sundials-jfnk"
+    label="tab:bench:sundials-jf"
     caption="Runtime comparison for a selection of Jacobian-free SUNDIALS examples."
   else
     output="${REPO_ROOT}/table2.tex"
@@ -231,9 +231,9 @@ if [ "${TABLE_MODE}" -ne 0 ]; then
     cat <<EOF
 \\begin{table*}[ht]
     \\centering
-    \\begin{tabular}{c|cc|ccccc}
-        & \\multicolumn{2}{c|}{${count_col}} & \\multicolumn{5}{c}{Time (s)} & \\\\
-        ODE & Reference & Enzyme & Primal & Reference & Enzyme & AD vs reference & AD vs primal\\\\
+    \\begin{tabular}{c|cc|cccc}
+        & \\multicolumn{2}{c|}{${count_col}} & \\multicolumn{3}{c}{Time (s)} & \\\\
+        ODE & Reference & Enzyme & Reference & Enzyme & AD vs reference & AD vs primal\\\\
         \\hline
 EOF
     cat "${rows_file}"
@@ -242,6 +242,7 @@ EOF
     \\caption{
         ${caption}
         For the \`Reference' timings, analytical formulae are used for the Jacobians, whereas for the \`Enzyme' timings, Jacobians are computed by forward mode calls using Enzyme.
+        The \`AD vs primal' timings relate to timings for individual primal calls and forward propagations rather than full ODE solves.
         All timings are averaged over ${REPETITIONS} runs and given to five significant figures.
     }
     \\label{${label}}
