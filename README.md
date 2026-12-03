@@ -38,10 +38,12 @@ cmake -G Ninja -S . -B build \
 ## Running
 
 ```sh
-cmake --build build --target bench-enzyme-fortran
+RUN_TESTS=1 ./build.sh        # or: cmake --build build --target bench-enzyme-fortran
 ```
 
-The suite is also registered with CTest, so `ctest --test-dir build` works too.
+By default `build.sh` only configures and builds the dependencies; set
+`RUN_TESTS=1` to also run the lit suite. The suite is also registered with
+CTest, so `ctest --test-dir build` works too.
 
 Each benchmark is a `.f90` file under `benchmarks/` carrying `! RUN:` /
 `! CHECK:` lit directives. The lit configuration provides the same
@@ -126,8 +128,10 @@ FIATS_MAIN=/path/to/fiats-main ./bench.sh fiats
 ```
 
 (`FIATS_MODEL_JSON` defaults to the `model.json` downloaded at configure time.)
-All three fiats cases land in the same `table_fiats.tex`; without a model file,
-`concurrent_inferences` appears as a `--` placeholder row.
+All three fiats cases land in the same `table_fiats.tex`, ordered Addition, Power
+series, Surrogate; without a model file, Surrogate appears as a `--`
+placeholder row. The optimisation level for all fiats examples is selected
+with `-O`/`--opt-level` (default `-O3`).
 
 ## Benchmarks
 

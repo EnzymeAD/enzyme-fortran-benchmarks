@@ -5,6 +5,8 @@
 #
 # Options:
 #   -r, --repetitions N   repetition count passed to each benchmark (default: 9)
+#   -O, --opt-level OPT   optimisation level passed to the fiats examples
+#                         (default: -O3)
 #   -b, --build-dir DIR   CMake build directory (default: ./build)
 #   -c, --cpu N           pin benchmark runs to CPU N (default: 0)
 #   -t, --table           regenerate table1.tex from scratch: run the SUNDIALS
@@ -27,6 +29,7 @@
 #   FIATS_MAIN        fiats main checkout used as the reference; if unset, the
 #                    fiats benchmarks run only the Enzyme version
 #   FIATS_MODEL_JSON  E3SM surrogate model.json for concurrent-inferences
+#                     (default: build/dependencies/model.json if present)
 #   ENZYME_BINARY_DIR Enzyme build tree providing LLDEnzyme-<ver>.so
 #                    (default: ../enzyme/build/flang)
 #   FPM               fpm executable (default: fpm on PATH)
@@ -66,6 +69,7 @@ run_bench() {
 }
 
 REPETITIONS=9
+OPT_LEVEL="-O3"
 BUILD_DIR="${REPO_ROOT}/build"
 LIST_ONLY=0
 TABLE_MODE=0
@@ -108,6 +112,14 @@ while [ $# -gt 0 ]; do
     ;;
   -r=* | --repetitions=*)
     REPETITIONS="${1#*=}"
+    shift
+    ;;
+  -O | --opt-level)
+    OPT_LEVEL="${2:?--opt-level requires a value}"
+    shift 2
+    ;;
+  -O=* | --opt-level=*)
+    OPT_LEVEL="${1#*=}"
     shift
     ;;
   -b | --build-dir)
@@ -245,24 +257,21 @@ time_fpm() {
 # LaTeX table row "label & ref (s) & enz (s) & ratio \" to FIATS_ROWS.
 run_fiats() {
   local name="$1"
-  local example label base_flags run_args
+  local example label run_args
   case "${name}" in
   learn_addition)
     example="learn-addition"
     label="Addition"
-    base_flags="-O1"
     run_args="--output-file $(mktemp -u /tmp/fiats-bench-XXXXXX).json"
     ;;
   learn_power_series)
     example="learn-power-series"
     label="Power series"
-    base_flags="-O1"
     run_args="--output-file $(mktemp -u /tmp/fiats-bench-XXXXXX).json"
     ;;
   concurrent_inferences)
     example="concurrent-inferences"
     label="Surrogate"
-    base_flags="-O3"
     if [ -z "${FIATS_MODEL_JSON}" ]; then
       echo "skipping fiats/${name}: FIATS_MODEL_JSON is not set (row kept as placeholder)" >&2
       FIATS_ROWS+=("${label} & -- & -- & -- \\\\")
@@ -288,14 +297,14 @@ run_fiats() {
     echo "note: FIATS_MAIN is unset; running only the Enzyme version" >&2
   fi
   for r in $(seq 1 "${REPETITIONS}"); do
-    t=$(time_fpm "${FIATS_PREFIX}" "${example}" "${base_flags}" 1 "${run_args}") ||
+    t=$(time_fpm "${FIATS_PREFIX}" "${example}" "${OPT_LEVEL}" 1 "${run_args}") ||
       {
         echo "fiats/${name}: Enzyme run failed" >&2
         return 1
       }
     enz_sum=$(awk -v a="${enz_sum}" -v b="${t}" 'BEGIN { printf "%.6f", a + b }')
     if [ "${have_ref}" = "1" ]; then
-      t=$(time_fpm "${FIATS_MAIN}" "${example}" "${base_flags}" 0 "${run_args}") ||
+      t=$(time_fpm "${FIATS_MAIN}" "${example}" "${OPT_LEVEL}" 0 "${run_args}") ||
         {
           echo "fiats/${name}: reference run failed" >&2
           return 1
@@ -418,14 +427,20 @@ done
 
 if [ ${#FIATS_ROWS[@]} -gt 0 ]; then
   TABLE_FILE="${REPO_ROOT}/table_fiats.tex"
+  # Table row order: Addition, Power series, Surrogate.
+  FIATS_ORDER=("Addition" "Power series" "Surrogate")
   {
     echo '\begin{table*}[ht]'
     echo '    \centering'
     echo '    \begin{tabular}{c|cc|c}'
     echo '        Benchmark & Reference (s) & Enzyme (s) & AD vs reference \\'
     echo '        \hline'
-    for row in "${FIATS_ROWS[@]}"; do
-      echo "        ${row}"
+    for label in "${FIATS_ORDER[@]}"; do
+      for row in "${FIATS_ROWS[@]}"; do
+        case "${row}" in
+        "${label} &"*) echo "        ${row}" ;;
+        esac
+      done
     done
     echo '    \end{tabular}'
     echo '    \caption{'
