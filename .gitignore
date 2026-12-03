@@ -5,6 +5,7 @@ build/
 
 # File extensions
 *.log
+*.tex
 
 # Specific files
 build.sh
