@@ -6,13 +6,18 @@
 # Options:
 #   -r, --repetitions N   repetition count passed to each benchmark (default: 9)
 #   -b, --build-dir DIR   CMake build directory (default: ./build)
+#   -t, --table           regenerate table1.tex from scratch: run the SUNDIALS
+#                         Jacobian-free benchmarks in table order, each appending
+#                         its row to a scratch file, then write the complete
+#                         table (skeleton below plus the measured rows) to
+#                         table1.tex
 #   -l, --list            list the discovered benchmarks and exit
 #   -h, --help            show this help
 #
 # Positional arguments filter the benchmarks by name: each is matched as a
 # substring against the benchmark file names (e.g. "bratu" selects all three
 # bratu cases, "square" the square benchmark). With no arguments, every
-# discovered benchmark is run.
+# discovered benchmark is run. --table ignores positional filters.
 
 set -e
 
@@ -22,10 +27,19 @@ REPO_ROOT="${SCRIPT_DIR}"
 REPETITIONS=9
 BUILD_DIR="${REPO_ROOT}/build"
 LIST_ONLY=0
+TABLE_MODE=0
 FILTERS=()
 
+# The Jacobian-free SUNDIALS benchmarks in the order their rows appear in
+# table1.tex.
+TABLE_BENCHMARKS=(
+  "sundials/bratu_steady"
+  "sundials/bratu_unsteady_matrix_free"
+  "sundials/robertson_cvode_matrix_free"
+)
+
 usage() {
-  sed -n '2,17p' "${BASH_SOURCE[0]}"
+  sed -n '2,19p' "${BASH_SOURCE[0]}"
 }
 
 while [ $# -gt 0 ]; do
@@ -46,8 +60,8 @@ while [ $# -gt 0 ]; do
     BUILD_DIR="${1#*=}"
     shift
     ;;
-  -l | --list)
-    LIST_ONLY=1
+  -t | --table)
+    TABLE_MODE=1
     shift
     ;;
   -h | --help)
@@ -119,18 +133,18 @@ if [ "${LIST_ONLY}" -eq 1 ]; then
   exit 0
 fi
 
-RUN=0
-for bench in "${BENCHMARKS[@]}"; do
-  if ! matches_filter "${bench}"; then
-    continue
-  fi
+run_benchmark() {
+  # Runs one benchmark, optionally passing a table-row scratch file as the
+  # second argument so the program appends its table row to it.
+  local bench="$1" row_file="${2:-}"
+  local group name output_dir binary run_dir
   group="${bench%%/*}"
   name="${bench#*/}"
   output_dir="${EXEC_ROOT}/${group}/Output"
   binary="${output_dir}/${name}.f90.tmp2"
   if [ ! -x "${binary}" ]; then
-    echo "skipping ${bench}: ${binary} not found (was that RUN line executed?)"
-    continue
+    echo "error: ${bench}: ${binary} not found (was that RUN line executed?)" >&2
+    return 1
   fi
   # A benchmark that reads input files runs in the directory its RUN lines
   # prepared, ${name}.f90.tmp.run.
@@ -140,8 +154,57 @@ for bench in "${BENCHMARKS[@]}"; do
   fi
   echo "${bench} (repetitions: ${REPETITIONS})"
   echo
-  (cd "${run_dir}" && "${binary}" "${REPETITIONS}")
+  if [ -n "${row_file}" ]; then
+    (cd "${run_dir}" && "${binary}" "${REPETITIONS}" "${row_file}")
+  else
+    (cd "${run_dir}" && "${binary}" "${REPETITIONS}")
+  fi
   echo
+}
+
+if [ "${TABLE_MODE}" -eq 1 ]; then
+  output="${REPO_ROOT}/table1.tex"
+  rows_file="$(mktemp)"
+  trap 'rm -f "${rows_file}"' EXIT
+  : > "${rows_file}"
+  for bench in "${TABLE_BENCHMARKS[@]}"; do
+    run_benchmark "${bench}" "${rows_file}" || exit 1
+  done
+  if [ "$(grep -c . "${rows_file}")" -ne "${#TABLE_BENCHMARKS[@]}" ]; then
+    echo "error: expected ${#TABLE_BENCHMARKS[@]} table rows, got $(grep -c . "${rows_file}")" >&2
+    exit 1
+  fi
+  {
+    cat <<'EOF'
+\begin{table*}[ht]
+    \centering
+    \begin{tabular}{c|cc|cccc}
+        & \multicolumn{2}{c|}{Krylov iterations} & \multicolumn{4}{c}{Time (s)}\\
+        ODE & Reference & Enzyme & Primal & Reference & Enzyme & Relative difference\\
+        \hline
+EOF
+    cat "${rows_file}"
+    cat <<'EOF'
+    \end{tabular}
+    \caption{
+        Runtime comparison for a selection of Jacobian-free SUNDIALS examples.
+        For the `Reference' timings, analytical formulae are used for the Jacobians, whereas for the `Enzyme' timings, Jacobians are computed by forward mode calls using Enzyme.
+        All timings are averaged over 9 runs and given to five significant figures.
+    }
+    \label{tab:bench:sundials}
+\end{table*}
+EOF
+  } > "${output}"
+  echo "Wrote ${output}"
+  exit 0
+fi
+
+RUN=0
+for bench in "${BENCHMARKS[@]}"; do
+  if ! matches_filter "${bench}"; then
+    continue
+  fi
+  run_benchmark "${bench}" || continue
   RUN=$((RUN + 1))
 done
 
