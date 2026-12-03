@@ -85,7 +85,11 @@ TABLE2_BENCHMARKS=(
 
 FIATS_PREFIX="${FIATS_PREFIX:-${SUPER_REPO}/applications/fiats}"
 FIATS_MAIN="${FIATS_MAIN:-}"
-FIATS_MODEL_JSON="${FIATS_MODEL_JSON:-}"
+# Default to the model.json downloaded at configure time, if present.
+FIATS_MODEL_JSON="${FIATS_MODEL_JSON:-${REPO_ROOT}/build/dependencies/model.json}"
+if [ ! -f "${FIATS_MODEL_JSON}" ]; then
+  FIATS_MODEL_JSON=""
+fi
 ENZYME_BINARY_DIR="${ENZYME_BINARY_DIR:-${SUPER_REPO}/enzyme/build/flang}"
 if [ -z "${ENZYME_LLD_PLUGIN:-}" ]; then
   ENZYME_LLD_PLUGIN="$(ls "${ENZYME_BINARY_DIR}/Enzyme/LLDEnzyme-"*.so 2>/dev/null | head -n1 || true)"
