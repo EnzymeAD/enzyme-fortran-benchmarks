@@ -13,19 +13,46 @@
 # substring against the benchmark file names (e.g. "bratu" selects all three
 # bratu cases, "square" the square benchmark). With no arguments, every
 # discovered benchmark is run.
+#
+# Environment:
+#   FIATS_PREFIX      fiats checkout with the Enzyme back-propagation (default:
+#                    ../applications/fiats, i.e. the current branch)
+#   FIATS_MAIN        fiats main checkout used as the reference; if unset, the
+#                    fiats benchmarks run only the Enzyme version
+#   FIATS_MODEL_JSON  E3SM surrogate model.json for concurrent-inferences
+#   ENZYME_BINARY_DIR Enzyme build tree providing LLDEnzyme-<ver>.so
+#                    (default: ../enzyme/build/flang)
+#   FPM               fpm executable (default: fpm on PATH)
+#
+# The benchmarks under benchmarks/fiats are fpm examples, not compiled
+# binaries: for each of them this script runs the example in FIATS_PREFIX
+# (Enzyme version: -flto plus LLDEnzyme loaded into ld.lld) and in FIATS_MAIN
+# (reference: plain flags, hand-coded back-propagation), times both, and
+# prints a LaTeX table in the style of table1.tex/table2.tex and writes it to
+# table_fiats.tex in this directory.
 
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="${SCRIPT_DIR}"
+SUPER_REPO="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
 REPETITIONS=9
 BUILD_DIR="${REPO_ROOT}/build"
 LIST_ONLY=0
 FILTERS=()
 
+FIATS_PREFIX="${FIATS_PREFIX:-${SUPER_REPO}/applications/fiats}"
+FIATS_MAIN="${FIATS_MAIN:-}"
+FIATS_MODEL_JSON="${FIATS_MODEL_JSON:-}"
+ENZYME_BINARY_DIR="${ENZYME_BINARY_DIR:-${SUPER_REPO}/enzyme/build/flang}"
+if [ -z "${ENZYME_LLD_PLUGIN:-}" ]; then
+  ENZYME_LLD_PLUGIN="$(ls "${ENZYME_BINARY_DIR}/Enzyme/LLDEnzyme-"*.so 2>/dev/null | head -n1 || true)"
+fi
+FPM="${FPM:-fpm}"
+
 usage() {
-  sed -n '2,17p' "${BASH_SOURCE[0]}"
+  sed -n '2,27p' "${BASH_SOURCE[0]}"
 }
 
 while [ $# -gt 0 ]; do
@@ -91,6 +118,18 @@ while IFS= read -r script; do
   BENCHMARKS+=("${group}/${name}")
 done < <(find "${EXEC_ROOT}" -name '*.f90.script' | sort)
 
+# The fiats benchmarks are fpm examples: discover them from the source tree
+# so they are also found when their lit test was skipped (e.g.
+# concurrent-inferences without FIATS_MODEL_JSON at configure time).
+while IFS= read -r f; do
+  name="fiats/$(basename "${f}" .f90)"
+  found=0
+  for bench in "${BENCHMARKS[@]}"; do
+    [ "${bench}" = "${name}" ] && found=1
+  done
+  [ "${found}" -eq 0 ] && BENCHMARKS+=("${name}")
+done < <(ls "${REPO_ROOT}/benchmarks/fiats"/*.f90 2>/dev/null | sort)
+
 if [ ${#BENCHMARKS[@]} -eq 0 ]; then
   echo "No benchmarks discovered under ${EXEC_ROOT}." >&2
   exit 1
@@ -119,13 +158,105 @@ if [ "${LIST_ONLY}" -eq 1 ]; then
   exit 0
 fi
 
+# Run one fpm example in the given fiats checkout and echo the wall time in
+# seconds. enzyme=1 adds -flto and loads LLDEnzyme into ld.lld (link-time
+# differentiation); enzyme=0 runs the plain reference build.
+time_fpm() {
+  local prefix="$1" example="$2" flags="$3" enzyme="$4" run_args="$5"
+  local start end
+  start=$(date +%s%N)
+  if [ "${enzyme}" = "1" ]; then
+    (cd "${prefix}" && \
+      ENZYME_LLD_PLUGIN="${ENZYME_LLD_PLUGIN}" \
+      FPM_LDFLAGS="-fuse-ld=lld -Wl,--load-pass-plugin=${ENZYME_LLD_PLUGIN}" \
+      "${FPM}" run --example "${example}" --compiler flang \
+        --flag "${flags} -flto" -- ${run_args} >/dev/null) || return 1
+  else
+    (cd "${prefix}" && \
+      "${FPM}" run --example "${example}" --compiler flang \
+        --flag "${flags}" -- ${run_args} >/dev/null) || return 1
+  fi
+  end=$(date +%s%N)
+  awk -v s="${start}" -v e="${end}" 'BEGIN { printf "%.6f", (e - s) / 1e9 }'
+}
+
+# Run a fiats benchmark in both checkouts, REPETITIONS times each, and append a
+# LaTeX table row "name & ref (s) & enz (s) & ratio \" to FIATS_ROWS.
+run_fiats() {
+  local name="$1"
+  local example base_flags run_args
+  case "${name}" in
+  learn_addition)
+    example="learn-addition"; base_flags="-O1"
+    run_args="--output-file $(mktemp -u /tmp/fiats-bench-XXXXXX).json" ;;
+  learn_power_series)
+    example="learn-power-series"; base_flags="-O1"
+    run_args="--output-file $(mktemp -u /tmp/fiats-bench-XXXXXX).json" ;;
+  concurrent_inferences)
+    example="concurrent-inferences"; base_flags="-O3"
+    if [ -z "${FIATS_MODEL_JSON}" ]; then
+      echo "skipping fiats/${name}: FIATS_MODEL_JSON is not set" >&2
+      return 1
+    fi
+    run_args="--network ${FIATS_MODEL_JSON} --trials ${REPETITIONS} --do-concurrent" ;;
+  *)
+    echo "no fiats runner for ${name}" >&2
+    return 1 ;;
+  esac
+
+  if [ -z "${ENZYME_LLD_PLUGIN}" ]; then
+    echo "skipping fiats/${name}: no LLDEnzyme plugin under ${ENZYME_BINARY_DIR}" >&2
+    return 1
+  fi
+
+  local r t enz_sum=0 ref_sum=0 have_ref=0
+  if [ -n "${FIATS_MAIN}" ]; then
+    have_ref=1
+  else
+    echo "note: FIATS_MAIN is unset; running only the Enzyme version" >&2
+  fi
+  for r in $(seq 1 "${REPETITIONS}"); do
+    t=$(time_fpm "${FIATS_PREFIX}" "${example}" "${base_flags}" 1 "${run_args}") \
+      || { echo "fiats/${name}: Enzyme run failed" >&2; return 1; }
+    enz_sum=$(awk -v a="${enz_sum}" -v b="${t}" 'BEGIN { printf "%.6f", a + b }')
+    if [ "${have_ref}" = "1" ]; then
+      t=$(time_fpm "${FIATS_MAIN}" "${example}" "${base_flags}" 0 "${run_args}") \
+        || { echo "fiats/${name}: reference run failed" >&2; return 1; }
+      ref_sum=$(awk -v a="${ref_sum}" -v b="${t}" 'BEGIN { printf "%.6f", a + b }')
+    fi
+  done
+
+  local enz_avg ref_avg ratio
+  enz_avg=$(awk -v s="${enz_sum}" -v n="${REPETITIONS}" 'BEGIN { printf "%.4f", s / n }')
+  if [ "${have_ref}" = "1" ]; then
+    ref_avg=$(awk -v s="${ref_sum}" -v n="${REPETITIONS}" 'BEGIN { printf "%.4f", s / n }')
+    ratio=$(awk -v e="${enz_avg}" -v r="${ref_avg}" \
+      'BEGIN { printf "%+.2f \\%%", 100 * (e - r) / r }')
+    FIATS_ROWS+=("${name} & ${ref_avg} & ${enz_avg} & ${ratio} \\\\")
+  else
+    FIATS_ROWS+=("${name} & -- & ${enz_avg} & -- \\\\")
+  fi
+  if [ "${have_ref}" = "1" ]; then
+    echo "fiats/${name}: Enzyme ${enz_avg} s, reference ${ref_avg} s (average of ${REPETITIONS})"
+  else
+    echo "fiats/${name}: Enzyme ${enz_avg} s (average of ${REPETITIONS})"
+  fi
+}
+
 RUN=0
+FIATS_ROWS=()
 for bench in "${BENCHMARKS[@]}"; do
   if ! matches_filter "${bench}"; then
     continue
   fi
   group="${bench%%/*}"
   name="${bench#*/}"
+  if [ "${group}" = "fiats" ]; then
+    if run_fiats "${name}"; then
+      RUN=$((RUN + 1))
+    fi
+    continue
+  fi
   output_dir="${EXEC_ROOT}/${group}/Output"
   binary="${output_dir}/${name}.f90.tmp2"
   if [ ! -x "${binary}" ]; then
@@ -144,6 +275,31 @@ for bench in "${BENCHMARKS[@]}"; do
   echo
   RUN=$((RUN + 1))
 done
+
+if [ ${#FIATS_ROWS[@]} -gt 0 ]; then
+  TABLE_FILE="${REPO_ROOT}/table_fiats.tex"
+  {
+    echo '\begin{table*}[ht]'
+    echo '    \centering'
+    echo '    \begin{tabular}{c|cc|c}'
+    echo '        Benchmark & Reference (s) & Enzyme (s) & AD vs reference \\'
+    echo '        \hline'
+    for row in "${FIATS_ROWS[@]}"; do
+      echo "        ${row}"
+    done
+    echo '    \end{tabular}'
+    echo '    \caption{'
+    echo '        Runtime comparison for the Fiats benchmarks.'
+    echo '        The Reference timings use the fiats main branch (hand-coded back-propagation);'
+    echo '        the Enzyme timings use the current branch with link-time differentiation (LLDEnzyme).'
+    echo "        All timings are averaged over ${REPETITIONS} runs."
+    echo '    }'
+    echo '    \label{tab:bench:fiats}'
+    echo '\end{table*}'
+  } > "${TABLE_FILE}"
+  echo
+  echo "Fiats timing table written to ${TABLE_FILE}"
+fi
 
 if [ "${RUN}" -eq 0 ]; then
   echo "No benchmarks matched. Available benchmarks:" >&2
