@@ -141,6 +141,21 @@ if(BENCH_NETCDF_INCLUDE_DIR AND BENCH_NETCDFF_LIBRARY AND BENCH_NETCDF_LIBRARY)
   set(BENCH_NETCDF_LIBS "${BENCH_NETCDFF_LIBRARY} ${BENCH_NETCDF_LIBRARY}")
 endif()
 
+# The Fiats benchmarks run fpm examples inside a fiats checkout: the
+# enzyme-backprop branch by default (the applications/fiats submodule on
+# the current branch), or a main checkout via -DFIATS_PREFIX for the baseline
+# comparison. FIATS_MODEL_JSON points at the E3SM surrogate model.json
+# downloaded from the paper linked in damian.md; without it the
+# concurrent-inferences benchmark is skipped (REQUIRES: fiats-model).
+set(FIATS_PREFIX "${CMAKE_CURRENT_SOURCE_DIR}/../applications/fiats" CACHE PATH
+    "Path to the fiats checkout the Fiats benchmarks run in (main branch for the baseline comparison)")
+set(FIATS_MODEL_JSON "" CACHE FILEPATH
+    "Path to the E3SM surrogate model.json for the concurrent-inferences benchmark")
+find_program(BENCH_FPM_EXECUTABLE NAMES fpm)
+if(NOT BENCH_FPM_EXECUTABLE)
+  message(WARNING "fpm not found on PATH; the Fiats benchmarks will fail")
+endif()
+
 # These variables are referenced by lit.site.cfg.py.in.
 set(BENCH_Fortran_COMPILER "${CMAKE_Fortran_COMPILER}")
 set(BENCH_ENZYME_BINARY_DIR "${Enzyme_BINARY_DIR}")

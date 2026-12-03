@@ -71,6 +71,18 @@ config.substitutions.append(('%netcdfLibs', '@BENCH_NETCDF_LIBS@'))
 if "@BENCH_NETCDF_LIBS@":
     config.available_features.add('netcdf')
 
+# Fiats checkout (FIATS_PREFIX) and fpm, used by the Fiats benchmarks; the
+# E3SM surrogate model.json (FIATS_MODEL_JSON) gates the concurrent-inferences
+# benchmark via the fiats-model feature.
+config.substitutions.append(('%fiats', '@FIATS_PREFIX@'))
+config.substitutions.append(('%fpm', '@BENCH_FPM_EXECUTABLE@'))
+if os.path.isdir('@FIATS_PREFIX@') and '@BENCH_FPM_EXECUTABLE@':
+    config.available_features.add('fiats')
+config.fiats_model = '@FIATS_MODEL_JSON@'
+config.substitutions.append(('%modelJson', config.fiats_model))
+if config.fiats_model and os.path.isfile(config.fiats_model):
+    config.available_features.add('fiats-model')
+
 # Load the LLVM-side Enzyme plugin into opt, using the new pass-manager
 # interface where appropriate. Mirrors the %loadEnzyme substitution in the
 # Enzyme tests' lit.site.cfg.py.in.
@@ -86,6 +98,11 @@ config.substitutions.append(
 config.substitutions.append(('%newLoadEnzyme', newPM))
 config.substitutions.append(
     ('%enzyme', ('-enzyme' if int(config.llvm_ver) < 16 else '-passes="enzyme"')))
+# LLDEnzyme plugin path, for link-time differentiation (the fiats enzyme-lto
+# approach): -flto makes every object bitcode and lld loads the plugin.
+config.substitutions.append(('%lldEnzymePlugin',
+    '@BENCH_ENZYME_BINARY_DIR@/Enzyme/LLDEnzyme-' + config.llvm_ver
+    + config.llvm_shlib_ext))
 
 # FlangEnzyme plugin: lets flang run Enzyme itself instead of piping IR to
 # opt. Mirrors the %loadFlangEnzyme substitution in the Enzyme tests'

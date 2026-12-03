@@ -100,10 +100,29 @@ timing it. They build with full LTO through FlangEnzyme's config file
 (`REQUIRES: flangenzyme_lld`), and the shallow water benchmark needs
 netCDF-Fortran.
 
+### Fiats benchmarks
+
+The benchmarks under `benchmarks/fiats/` run examples from the
+[Fiats](https://github.com/EnzymeAD/fiats) neural-network library with
+[fpm](https://fpm.fortran-lang.org/), inside the checkout given by
+`-DFIATS_PREFIX` (default: the `applications/fiats` submodule on the current
+branch). Two training examples (`learn-addition`, `learn-power-series`) time
+training, and `concurrent-inferences` (the case from `damian.md`) times
+263x15x317 concurrent inferences of the E3SM aerosol surrogate model; set
+`-DFIATS_MODEL_JSON=/path/to/model.json` (downloaded from the paper linked in
+`damian.md`) to enable it, otherwise it is skipped. Differentiation happens
+at link time: `-flto` via `--flag` and `LLDEnzyme` loaded into `ld.lld` via
+`FPM_LDFLAGS`, with the plugin path exposed as `%enzymeLldPlugin`. The flags
+are passed explicitly rather than via fiats' `enzyme-lto` profile so the same
+RUN lines work on the fiats `main` branch (no `__enzyme_autodiff` calls, so
+LLDEnzyme is a no-op and the hand-coded back-propagation runs): point
+`FIATS_PREFIX` at a `main` checkout to benchmark the baseline against the
+current branch.
+
 ## Benchmarks
 
 - [x] Square
 - [x] OpenAD (box model, driven cavity, shallow water)
 - [x] SUNDIALS
-- [ ] Fiats
+- [x] Fiats (learn-addition, learn-power-series, concurrent-inferences)
 - [ ] MITgcm
