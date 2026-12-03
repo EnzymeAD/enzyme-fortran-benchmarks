@@ -185,27 +185,30 @@ time_fpm() {
 }
 
 # Run a fiats benchmark in both checkouts, REPETITIONS times each, and append a
-# LaTeX table row "name & ref (s) & enz (s) & ratio \" to FIATS_ROWS.
+# LaTeX table row "label & ref (s) & enz (s) & ratio \" to FIATS_ROWS.
 run_fiats() {
   local name="$1"
-  local example base_flags run_args
+  local example label base_flags run_args
   case "${name}" in
   learn_addition)
     example="learn-addition"
+    label="Addition"
     base_flags="-O1"
     run_args="--output-file $(mktemp -u /tmp/fiats-bench-XXXXXX).json"
     ;;
   learn_power_series)
     example="learn-power-series"
+    label="Power series"
     base_flags="-O1"
     run_args="--output-file $(mktemp -u /tmp/fiats-bench-XXXXXX).json"
     ;;
   concurrent_inferences)
     example="concurrent-inferences"
+    label="Surrogate"
     base_flags="-O3"
     if [ -z "${FIATS_MODEL_JSON}" ]; then
       echo "skipping fiats/${name}: FIATS_MODEL_JSON is not set (row kept as placeholder)" >&2
-      FIATS_ROWS+=("${name} & -- & -- & -- \\\\")
+      FIATS_ROWS+=("${label} & -- & -- & -- \\\\")
       return 0
     fi
     run_args="--network ${FIATS_MODEL_JSON} --trials ${REPETITIONS} --do-concurrent"
@@ -250,9 +253,9 @@ run_fiats() {
     ref_avg=$(awk -v s="${ref_sum}" -v n="${REPETITIONS}" 'BEGIN { printf "%.4f", s / n }')
     ratio=$(awk -v e="${enz_avg}" -v r="${ref_avg}" \
       'BEGIN { printf "%+.2f \\%%", 100 * (e - r) / r }')
-    FIATS_ROWS+=("${name} & ${ref_avg} & ${enz_avg} & ${ratio} \\\\")
+    FIATS_ROWS+=("${label} & ${ref_avg} & ${enz_avg} & ${ratio} \\\\")
   else
-    FIATS_ROWS+=("${name} & -- & ${enz_avg} & -- \\\\")
+    FIATS_ROWS+=("${label} & -- & ${enz_avg} & -- \\\\")
   fi
   if [ "${have_ref}" = "1" ]; then
     echo "fiats/${name}: Enzyme ${enz_avg} s, reference ${ref_avg} s (average of ${REPETITIONS})"
