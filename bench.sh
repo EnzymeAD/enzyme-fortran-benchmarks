@@ -6,6 +6,7 @@
 # Options:
 #   -r, --repetitions N   repetition count passed to each benchmark (default: 9)
 #   -b, --build-dir DIR   CMake build directory (default: ./build)
+#   -c, --cpu N           pin benchmark runs to CPU N (default: 0)
 #   -t, --table           regenerate table1.tex from scratch: run the SUNDIALS
 #                         Jacobian-free benchmarks in table order, each appending
 #                         its row to a scratch file, then write the complete
@@ -24,6 +25,27 @@ set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="${SCRIPT_DIR}"
+
+# Good benchmarking practice: disable Address Space Layout randomization
+# (ASLR) for the benchmark runs via setarch -R, pin the process to a single
+# CPU via taskset so the scheduler cannot migrate it between cores (with
+# differing caches/frequency states) mid-run, and make the dynamic linker
+# resolve all symbols eagerly (LD_BIND_NOW=1) instead of lazily on first
+# call, so no lazy binding noise lands inside timed regions. ASL/ASLR is a
+# machine-wide setting (kernel.randomize_va_space); setarch changes it for
+# the child process only. The CPU can be selected with --cpu N.
+unset ASL ASLR 2>/dev/null || true
+export LD_BIND_NOW=1
+BENCH_CPU=0
+run_bench() {
+  if command -v setarch >/dev/null 2>&1; then
+    setarch -R taskset -c "${BENCH_CPU}" "$@"
+  elif command -v taskset >/dev/null 2>&1; then
+    taskset -c "${BENCH_CPU}" "$@"
+  else
+    "$@"
+  fi
+}
 
 REPETITIONS=9
 BUILD_DIR="${REPO_ROOT}/build"
@@ -44,7 +66,7 @@ TABLE2_BENCHMARKS=(
 )
 
 usage() {
-  sed -n '2,21p' "${BASH_SOURCE[0]}"
+  sed -n '2,23p' "${BASH_SOURCE[0]}"
 }
 
 while [ $# -gt 0 ]; do
@@ -63,6 +85,14 @@ while [ $# -gt 0 ]; do
     ;;
   -b=* | --build-dir=*)
     BUILD_DIR="${1#*=}"
+    shift
+    ;;
+  -c | --cpu)
+    BENCH_CPU="${2:?--cpu requires a value}"
+    shift 2
+    ;;
+  -c=* | --cpu=*)
+    BENCH_CPU="${1#*=}"
     shift
     ;;
   -t | --table)
@@ -164,9 +194,9 @@ run_benchmark() {
   echo "${bench} (repetitions: ${REPETITIONS})"
   echo
   if [ -n "${row_file}" ]; then
-    (cd "${run_dir}" && "${binary}" "${REPETITIONS}" "${row_file}")
+    (cd "${run_dir}" && run_bench "${binary}" "${REPETITIONS}" "${row_file}")
   else
-    (cd "${run_dir}" && "${binary}" "${REPETITIONS}")
+    (cd "${run_dir}" && run_bench "${binary}" "${REPETITIONS}")
   fi
   echo
 }
