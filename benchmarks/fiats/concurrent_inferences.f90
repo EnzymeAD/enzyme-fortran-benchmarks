@@ -4,8 +4,8 @@
 ! E3SM aerosol surrogate model (model.json from
 ! https://ucar-sea.github.io/SEA-ISS-2025-Cloud-microphysics-training/notebooks/paper-notebook.html).
 ! Times 263*15*317 concurrent inferences (example/concurrent-inferences.f90).
-! Set FIATS_MODEL_JSON at configure time to the downloaded model.json; without
-! it the test is skipped.
+! The model.json is downloaded at configure time (BENCH_FIATS_MODEL, unless
+! FIATS_MODEL_JSON points at an existing file); without it the test is skipped.
 
 ! CHECK: variable          mean           stdev
 ! CHECK: t_dc

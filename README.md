@@ -106,10 +106,10 @@ The benchmarks under `benchmarks/fiats/` run examples from the
 [Fiats](https://github.com/EnzymeAD/fiats) neural-network library with
 [fpm](https://fpm.fortran-lang.org/): two training examples (`learn-addition`,
 `learn-power-series`) and `concurrent-inferences`, which times 263x15x317
-concurrent inferences of the E3SM aerosol surrogate model (`FIATS_MODEL_JSON`,
-downloaded from
-https://ucar-sea.github.io/SEA-ISS-2025-Cloud-microphysics-training/notebooks/paper-notebook.html#,
-without it the test is skipped). Differentiation happens at link time:
+ concurrent inferences of the E3SM aerosol surrogate model. The `model.json` is
+downloaded at configure time from the paper linked in `damian.md` (SHA-256
+pinned, `-DBENCH_FIATS_MODEL=OFF` skips it) unless `-DFIATS_MODEL_JSON` points
+at an existing file; without it the test is skipped. Differentiation happens at link time:
 `-flto` via `--flag` and `LLDEnzyme` loaded into `ld.lld` via `FPM_LDFLAGS`,
 with the plugin path exposed to lit as `%lldEnzymePlugin` and the checkout
 as `%fiats` (`-DFIATS_PREFIX`, default: the `applications/fiats` submodule on
@@ -122,12 +122,12 @@ are passed explicitly rather than via the `enzyme-lto` profile so the same
 command works on both branches) — and writes a LaTeX table to `table_fiats.tex`:
 
 ```sh
-FIATS_MAIN=/path/to/fiats-main FIATS_MODEL_JSON=/path/to/model.json \
-  ./bench.sh fiats
+FIATS_MAIN=/path/to/fiats-main ./bench.sh fiats
 ```
 
-All three fiats cases land in the same `table_fiats.tex`; without
-`FIATS_MODEL_JSON`, `concurrent_inferences` appears as a `--` placeholder row.
+(`FIATS_MODEL_JSON` defaults to the `model.json` downloaded at configure time.)
+All three fiats cases land in the same `table_fiats.tex`; without a model file,
+`concurrent_inferences` appears as a `--` placeholder row.
 
 ## Benchmarks
 
