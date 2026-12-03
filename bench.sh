@@ -166,13 +166,13 @@ time_fpm() {
   local start end
   start=$(date +%s%N)
   if [ "${enzyme}" = "1" ]; then
-    (cd "${prefix}" && \
+    (cd "${prefix}" &&
       ENZYME_LLD_PLUGIN="${ENZYME_LLD_PLUGIN}" \
-      FPM_LDFLAGS="-fuse-ld=lld -Wl,--load-pass-plugin=${ENZYME_LLD_PLUGIN}" \
-      "${FPM}" run --example "${example}" --compiler flang \
+        FPM_LDFLAGS="-fuse-ld=lld -Wl,--load-pass-plugin=${ENZYME_LLD_PLUGIN}" \
+        "${FPM}" run --example "${example}" --compiler flang \
         --flag "${flags} -flto" -- ${run_args} >/dev/null) || return 1
   else
-    (cd "${prefix}" && \
+    (cd "${prefix}" &&
       "${FPM}" run --example "${example}" --compiler flang \
         --flag "${flags}" -- ${run_args} >/dev/null) || return 1
   fi
@@ -187,21 +187,29 @@ run_fiats() {
   local example base_flags run_args
   case "${name}" in
   learn_addition)
-    example="learn-addition"; base_flags="-O1"
-    run_args="--output-file $(mktemp -u /tmp/fiats-bench-XXXXXX).json" ;;
+    example="learn-addition"
+    base_flags="-O1"
+    run_args="--output-file $(mktemp -u /tmp/fiats-bench-XXXXXX).json"
+    ;;
   learn_power_series)
-    example="learn-power-series"; base_flags="-O1"
-    run_args="--output-file $(mktemp -u /tmp/fiats-bench-XXXXXX).json" ;;
+    example="learn-power-series"
+    base_flags="-O1"
+    run_args="--output-file $(mktemp -u /tmp/fiats-bench-XXXXXX).json"
+    ;;
   concurrent_inferences)
-    example="concurrent-inferences"; base_flags="-O3"
+    example="concurrent-inferences"
+    base_flags="-O3"
     if [ -z "${FIATS_MODEL_JSON}" ]; then
-      echo "skipping fiats/${name}: FIATS_MODEL_JSON is not set" >&2
-      return 1
+      echo "skipping fiats/${name}: FIATS_MODEL_JSON is not set (row kept as placeholder)" >&2
+      FIATS_ROWS+=("${name} & -- & -- & -- \\\\")
+      return 0
     fi
-    run_args="--network ${FIATS_MODEL_JSON} --trials ${REPETITIONS} --do-concurrent" ;;
+    run_args="--network ${FIATS_MODEL_JSON} --trials ${REPETITIONS} --do-concurrent"
+    ;;
   *)
     echo "no fiats runner for ${name}" >&2
-    return 1 ;;
+    return 1
+    ;;
   esac
 
   if [ -z "${ENZYME_LLD_PLUGIN}" ]; then
@@ -216,12 +224,18 @@ run_fiats() {
     echo "note: FIATS_MAIN is unset; running only the Enzyme version" >&2
   fi
   for r in $(seq 1 "${REPETITIONS}"); do
-    t=$(time_fpm "${FIATS_PREFIX}" "${example}" "${base_flags}" 1 "${run_args}") \
-      || { echo "fiats/${name}: Enzyme run failed" >&2; return 1; }
+    t=$(time_fpm "${FIATS_PREFIX}" "${example}" "${base_flags}" 1 "${run_args}") ||
+      {
+        echo "fiats/${name}: Enzyme run failed" >&2
+        return 1
+      }
     enz_sum=$(awk -v a="${enz_sum}" -v b="${t}" 'BEGIN { printf "%.6f", a + b }')
     if [ "${have_ref}" = "1" ]; then
-      t=$(time_fpm "${FIATS_MAIN}" "${example}" "${base_flags}" 0 "${run_args}") \
-        || { echo "fiats/${name}: reference run failed" >&2; return 1; }
+      t=$(time_fpm "${FIATS_MAIN}" "${example}" "${base_flags}" 0 "${run_args}") ||
+        {
+          echo "fiats/${name}: reference run failed" >&2
+          return 1
+        }
       ref_sum=$(awk -v a="${ref_sum}" -v b="${t}" 'BEGIN { printf "%.6f", a + b }')
     fi
   done
@@ -290,13 +304,13 @@ if [ ${#FIATS_ROWS[@]} -gt 0 ]; then
     echo '    \end{tabular}'
     echo '    \caption{'
     echo '        Runtime comparison for the Fiats benchmarks.'
-    echo '        The Reference timings use the fiats main branch (hand-coded back-propagation);'
-    echo '        the Enzyme timings use the current branch with link-time differentiation (LLDEnzyme).'
+    echo '        The Reference timings use the hand-coded implementation of back-propagation found in,'
+    echo '        the Fiats repository, while the Enzyme timings drive back-propagation with Enzyme.'
     echo "        All timings are averaged over ${REPETITIONS} runs."
     echo '    }'
     echo '    \label{tab:bench:fiats}'
     echo '\end{table*}'
-  } > "${TABLE_FILE}"
+  } >"${TABLE_FILE}"
   echo
   echo "Fiats timing table written to ${TABLE_FILE}"
 fi

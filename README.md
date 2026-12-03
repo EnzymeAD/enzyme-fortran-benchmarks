@@ -126,6 +126,9 @@ FIATS_MAIN=/path/to/fiats-main FIATS_MODEL_JSON=/path/to/model.json \
   ./bench.sh fiats
 ```
 
+All three fiats cases land in the same `table_fiats.tex`; without
+`FIATS_MODEL_JSON`, `concurrent_inferences` appears as a `--` placeholder row.
+
 ## Benchmarks
 
 - [x] Square
