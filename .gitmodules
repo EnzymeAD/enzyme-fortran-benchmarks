@@ -1,3 +1,9 @@
 [submodule "dependencies/sundials"]
 	path = dependencies/sundials
 	url = https://github.com/llnl/sundials.git
+[submodule "fiats-main"]
+	path = fiats-main
+	url = git@github.com:EnzymeAD/fiats.git
+[submodule "fiats-enzyme"]
+	path = fiats-enzyme
+	url = git@github.com:EnzymeAD/fiats.git
