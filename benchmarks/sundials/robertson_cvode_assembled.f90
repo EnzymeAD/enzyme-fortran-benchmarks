@@ -180,7 +180,7 @@ contains
   end subroutine solve_robertson_dense
 end module robertson_cvode
 
-program robertson_cvode_dense
+program robertson_cvode_assembled
   use, intrinsic :: iso_c_binding, only: c_double, c_long
   use, intrinsic :: iso_fortran_env, only: int64
   use robertson_model, only: neq, rates, jacobian_ad, jacobian_ref
@@ -197,7 +197,7 @@ program robertson_cvode_dense
 
   repetitions = 9
   args = command_argument_count()
-  if (args > 1) error stop "usage: robertson_cvode_dense [repetitions]"
+  if (args > 1) error stop "usage: robertson_cvode_assembled [repetitions]"
   if (args == 1) then
     call get_command_argument(1, repetitions_arg)
     read (repetitions_arg, *, iostat=ios) repetitions
@@ -261,10 +261,10 @@ program robertson_cvode_dense
   write(*, "(a40,es11.4)") "average adjoint / primal time ratio: ", sum(ad_times) / sum(primal_times)
   write(*,*)
   write(*,*) "Table row:"
-  write(*,"(a41,2(1x,'&',1x,i6),3(1x,'&',es11.4),1x,'&',f6.2,1x,'\%\\')") "1D Robertson (assembled Jacobian)", &
+  write(*,"(a20,2(1x,'&',1x,i6),3(1x,'&',es11.4),1x,'&',f6.2,1x,'\%\\')") "Robertson assembly", &
     jac_evals, sum(primal_times) / repetitions, sum(ref_times) / repetitions, &
     sum(ad_times) / repetitions, (sum(ad_times) / sum(ref_times) - 1.0) * 100
-end program robertson_cvode_dense
+end program robertson_cvode_assembled
 
 ! CHECK: both CVODE setups completed: T
 ! CHECK: final solutions agree: T

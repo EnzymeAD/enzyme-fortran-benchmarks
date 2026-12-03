@@ -178,7 +178,7 @@ contains
   end subroutine solve_robertson_jtimes
 end module robertson_cvode
 
-program robertson_cvode_jtimes
+program robertson_cvode_matrix_free
   use, intrinsic :: iso_c_binding, only: c_double, c_long
   use, intrinsic :: iso_fortran_env, only: int64
   use robertson_model, only: neq, rates, jacobian_vector_product_ad, jacobian_vector_product_ref
@@ -195,7 +195,7 @@ program robertson_cvode_jtimes
 
   repetitions = 9
   args = command_argument_count()
-  if (args > 1) error stop "usage: robertson_cvode_jtimes [repetitions]"
+  if (args > 1) error stop "usage: robertson_cvode_matrix_free [repetitions]"
   if (args == 1) then
     call get_command_argument(1, repetitions_arg)
     read (repetitions_arg, *, iostat=ios) repetitions
@@ -260,10 +260,10 @@ program robertson_cvode_jtimes
   write(*, "(a40,es11.4)") "average adjoint / primal time ratio: ", sum(ad_times) / sum(primal_times)
   write(*,*)
   write(*,*) "Table row:"
-  write(*,"(a41,2(1x,'&',1x,i6),3(1x,'&',es11.4),1x,'&',f6.2,1x,'\%\\')") "1D Robertson (Jacobian-free)", &
+  write(*,"(a20,2(1x,'&',1x,i6),3(1x,'&',es11.4),1x,'&',f6.2,1x,'\%\\')") "Robertson (unsteady)", &
     jvp_evals, sum(primal_times) / repetitions, sum(ref_times) / repetitions, &
     sum(ad_times) / repetitions, (sum(ad_times) / sum(ref_times) - 1.0) * 100
-end program robertson_cvode_jtimes
+end program robertson_cvode_matrix_free
 
 ! CHECK: both CVODE setups completed: T
 ! CHECK: final solutions agree: T
