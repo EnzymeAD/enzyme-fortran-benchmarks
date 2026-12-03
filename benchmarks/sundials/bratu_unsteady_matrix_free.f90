@@ -22,7 +22,7 @@
 ! reference solution.
 
 module bratu_implicit_euler
-  use, intrinsic :: iso_fortran_env, only: real64
+  use, intrinsic :: iso_fortran_env, only: real64, int64
   implicit none
   private
   public :: dp, residual, jacobian_vector_product_ad, jacobian_vector_product_ref, &
@@ -77,37 +77,47 @@ contains
     end do
   end subroutine jacobian_vector_product_ref
 
-  subroutine integrate_krylov(n, dx, lambda, dt, nsteps, use_ad, u, newton_steps, krylov_steps)
+  subroutine integrate_krylov(n, dx, lambda, dt, nsteps, use_ad, u, newton_steps, krylov_steps, &
+                               jvp_time_sum, jvp_count)
     integer, intent(in) :: n, nsteps
     real(dp), intent(in) :: dx, lambda, dt
     logical, intent(in) :: use_ad
     real(dp), intent(out) :: u(n)
     integer, intent(out) :: newton_steps, krylov_steps
+    real(dp), intent(out) :: jvp_time_sum
+    integer, intent(out) :: jvp_count
     real(dp) :: u_old(n)
     integer :: step
 
     u = 0.0_dp
     newton_steps = 0
     krylov_steps = 0
+    jvp_time_sum = 0.0_dp
+    jvp_count = 0
     do step = 1, nsteps
       u_old = u
-      call implicit_euler_step(n, dx, lambda, dt, u_old, u, use_ad, newton_steps, krylov_steps)
+      call implicit_euler_step(n, dx, lambda, dt, u_old, u, use_ad, newton_steps, krylov_steps, &
+                               jvp_time_sum, jvp_count)
     end do
   end subroutine integrate_krylov
 
   subroutine implicit_euler_step(n, dx, lambda, dt, u_old, u, use_ad, newton_steps, &
-                                 krylov_steps)
+                                  krylov_steps, jvp_time_sum, jvp_count)
     integer, intent(in) :: n
     real(dp), intent(in) :: dx, lambda, dt
     real(dp), intent(in) :: u_old(n)
     real(dp), intent(inout) :: u(n)
     logical, intent(in) :: use_ad
     integer, intent(inout) :: newton_steps, krylov_steps
+    real(dp), intent(inout) :: jvp_time_sum
+    integer, intent(inout) :: jvp_count
     real(dp), parameter :: eta = 1.0e-3_dp
     real(dp) :: f(n), g(n), d(n), r(n), p(n), jp(n), ap(n)
     real(dp) :: norm0, norm, tol, alpha, beta, rr, rr_new
     integer :: newton, it
+    integer(int64) :: jvp_start, jvp_end, clock_rate
 
+    call system_clock(count_rate=clock_rate)
     u = u_old
     call residual(n, dx, lambda, u, f)
     g = u - u_old - dt * f
@@ -121,11 +131,15 @@ contains
       p = r
       rr = dot_product(r, r)
       do it = 1, 10 * n
+        call system_clock(jvp_start)
         if (use_ad) then
           call jacobian_vector_product_ad(n, dx, lambda, u, p, jp)
         else
           call jacobian_vector_product_ref(n, dx, lambda, u, p, jp)
         end if
+        call system_clock(jvp_end)
+        jvp_time_sum = jvp_time_sum + real(jvp_end - jvp_start, dp) / real(clock_rate, dp)
+        jvp_count = jvp_count + 1
         krylov_steps = krylov_steps + 1
         ap = p - dt * jp
         alpha = rr / dot_product(p, ap)
@@ -163,7 +177,8 @@ program bratu_unsteady_matrix_free_timing
   real(dp) :: dx, x(n), f(n), solution_ref(n), u_sample(n), v(n)
   real(dp) :: jv_ad(n), jv_ref(n)
   real(dp) :: u_ad(n), u_ref(n)
-  real(dp) :: primal_acc
+  real(dp) :: primal_acc, jvp_ratio_sum, jvp_time_sum(2)
+  integer :: jvp_count(2)
   real(dp), allocatable :: primal_times(:), ref_times(:), ad_times(:)
   character(len=32) :: repetitions_arg
   character(len=512) :: table_file
@@ -204,11 +219,12 @@ program bratu_unsteady_matrix_free_timing
     primal_acc = primal_acc + sum(f)
   end do
 
-  ! Time the reference calls
+  ! Time the reference calls; JVP timings are collected in-solve
+  jvp_ratio_sum = 0.0_dp
   do repetition = 1, repetitions
     call system_clock(start_count)
     call integrate_krylov(n, dx, lambda, dt, nsteps, .false., u_ref, newton_steps(1), &
-                          krylov_steps(1))
+                          krylov_steps(1), jvp_time_sum(1), jvp_count(1))
     call system_clock(end_count)
     ref_times(repetition) = real(end_count - start_count, dp) / real(clock_rate, dp)
   end do
@@ -217,9 +233,10 @@ program bratu_unsteady_matrix_free_timing
   do repetition = 1, repetitions
     call system_clock(start_count)
     call integrate_krylov(n, dx, lambda, dt, nsteps, .true., u_ad, newton_steps(2), &
-                          krylov_steps(2))
+                          krylov_steps(2), jvp_time_sum(2), jvp_count(2))
     call system_clock(end_count)
     ad_times(repetition) = real(end_count - start_count, dp) / real(clock_rate, dp)
+    jvp_ratio_sum = jvp_ratio_sum + jvp_time_sum(2) / (jvp_count(2) * primal_times(repetition))
   end do
 
   ! Guard against the optimizer removing the calls
@@ -243,15 +260,15 @@ program bratu_unsteady_matrix_free_timing
   write(*, "(a40,es11.4)") "average adjoint / primal time ratio: ", sum(ad_times) / sum(primal_times)
   write(*,*)
   write(*,*) "Table row:"
-  write(*,"(a28,2(1x,'&',1x,i6),3(1x,'&',es11.4),1x,'&',f6.2,1x,'\%\\')") "Bratu (unsteady)", &
+  write(*,"(a28,2(1x,'&',1x,i6),3(1x,'&',es11.4),2(1x,'&',f6.2),1x,'\%\\')") "Bratu (unsteady)", &
     krylov_steps, sum(primal_times) / repetitions, sum(ref_times) / repetitions, &
-    sum(ad_times) / repetitions, (sum(ad_times) / sum(ref_times) - 1.0) * 100
+    sum(ad_times) / repetitions, (sum(ad_times) / sum(ref_times) - 1.0) * 100, (jvp_ratio_sum / repetitions - 1.0) * 100
   if (len_trim(table_file) > 0) then
     open (newunit=row_unit, file=table_file, position="append", status="old", action="write", iostat=ios)
     if (ios /= 0) error stop "cannot open table file"
-    write (row_unit, "(a28,2(1x,'&',1x,i6),3(1x,'&',es11.4),1x,'&',f6.2,1x,'\%\\')") "Bratu (unsteady)", &
+    write (row_unit, "(a28,2(1x,'&',1x,i6),3(1x,'&',es11.4),2(1x,'&',f6.2),1x,'\%\\')") "Bratu (unsteady)", &
       krylov_steps, sum(primal_times) / repetitions, sum(ref_times) / repetitions, &
-      sum(ad_times) / repetitions, (sum(ad_times) / sum(ref_times) - 1.0) * 100
+      sum(ad_times) / repetitions, (sum(ad_times) / sum(ref_times) - 1.0) * 100, (jvp_ratio_sum / repetitions - 1.0) * 100
     close (row_unit)
   end if
 end program bratu_unsteady_matrix_free_timing

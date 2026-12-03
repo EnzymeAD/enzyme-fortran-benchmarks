@@ -62,6 +62,7 @@ end module robertson_model
 module robertson_cvode
   use, intrinsic :: iso_c_binding, only: c_int, c_double, c_long, c_ptr, c_funptr, &
     c_associated, c_funloc, c_null_funptr
+  use, intrinsic :: iso_fortran_env, only: int64
   use fsundials_core_mod, only: N_Vector, SUNMatrix, SUNLinearSolver, FSUNContext_Create, &
     FSUNContext_Free, FSUNLinSolFree, FN_VDestroy, FN_VGetArrayPointer, &
     SUN_COMM_NULL, SUN_PREC_NONE
@@ -75,6 +76,9 @@ module robertson_cvode
   private
   public :: solve_robertson_jtimes
   integer(c_long) :: counts(1)
+  real(c_double) :: jvp_time_sum
+  integer :: jvp_count
+  integer(int64) :: jvp_clock_rate
 
 ! The complete CVODE solve is timed; only its JacTimes callback changes.
 contains
@@ -92,16 +96,21 @@ contains
   end function rhs
 
   integer(c_int) function jtimes_ad(sunvec_v, sunvec_jv, t, sunvec_y, sunvec_fy, &
-                                   user_data, sunvec_tmp) result(ierr) bind(C)
+                                    user_data, sunvec_tmp) result(ierr) bind(C)
     type(N_Vector), intent(inout) :: sunvec_v, sunvec_jv, sunvec_y, sunvec_fy, sunvec_tmp
     real(c_double), value :: t
     type(c_ptr), value :: user_data
     real(c_double), pointer, contiguous :: v(:), jv(:), y(:)
+    integer(int64) :: jvp_start, jvp_end
 
     v => FN_VGetArrayPointer(sunvec_v)
     jv => FN_VGetArrayPointer(sunvec_jv)
     y => FN_VGetArrayPointer(sunvec_y)
+    call system_clock(jvp_start)
     call jacobian_vector_product_ad(int(neq), y, v, jv)
+    call system_clock(jvp_end)
+    jvp_time_sum = jvp_time_sum + real(jvp_end - jvp_start, c_double) / real(jvp_clock_rate, c_double)
+    jvp_count = jvp_count + 1
     ierr = 0
   end function jtimes_ad
 
@@ -119,10 +128,12 @@ contains
     ierr = 0
   end function jtimes_ref
 
-  subroutine solve_robertson_jtimes(use_ad, yval, nst, jvp_evals)
+  subroutine solve_robertson_jtimes(use_ad, yval, nst, jvp_evals, jvp_time, jvp_n)
     logical, intent(in) :: use_ad
     real(c_double), intent(out) :: yval(neq)
     integer(c_long), intent(out) :: nst, jvp_evals
+    real(c_double), intent(out) :: jvp_time
+    integer, intent(out) :: jvp_n
     integer, parameter :: nout = 12
     real(c_double) :: rtol, tout, tret(1), avtol(neq)
     integer(c_int) :: retval, iout
@@ -132,6 +143,9 @@ contains
     type(c_ptr) :: cvode_mem, sunctx
     type(c_funptr) :: jtimes_callback
 
+    call system_clock(count_rate=jvp_clock_rate)
+    jvp_time_sum = 0.0d0
+    jvp_count = 0
     retval = FSUNContext_Create(SUN_COMM_NULL, sunctx)
     yval = [1.0d0, 0.0d0, 0.0d0]
     avtol = [1.0d-12, 1.0d-18, 1.0d-12]
@@ -170,6 +184,8 @@ contains
     retval = FCVodeGetNumJtimesEvals(cvode_mem, counts)
     jvp_evals = counts(1)
     if (retval /= 0) error stop "Cannot read CVODE statistics"
+    jvp_time = jvp_time_sum
+    jvp_n = jvp_count
     call FCVodeFree(cvode_mem)
     retval = FSUNLinSolFree(sunls)
     call FN_VDestroy(sunvec_y)
@@ -189,7 +205,8 @@ program robertson_cvode_matrix_free
   integer(int64) :: start_count, end_count, clock_rate
   real(c_double) :: y(neq), v(neq), ydot(neq), jv_ad(neq), jv_ref(neq)
   real(c_double) :: final_y(neq, 2)
-  real(c_double) :: primal_acc
+  real(c_double) :: primal_acc, jvp_ratio_sum, jvp_time(2)
+  integer :: jvp_n(2)
   real(c_double), allocatable :: primal_times(:), ref_times(:), ad_times(:)
   character(len=32) :: repetitions_arg
   character(len=512) :: table_file
@@ -228,19 +245,22 @@ program robertson_cvode_matrix_free
   end do
 
   ! Time the reference (hand-coded JVP) solves
+  jvp_ratio_sum = 0.0d0
   do repetition = 1, repetitions
     call system_clock(start_count)
-    call solve_robertson_jtimes(.false., final_y(:, 1), nst(1), jvp_evals(1))
+    call solve_robertson_jtimes(.false., final_y(:, 1), nst(1), jvp_evals(1), jvp_time(1), jvp_n(1))
     call system_clock(end_count)
     ref_times(repetition) = real(end_count - start_count, c_double) / real(clock_rate, c_double)
   end do
 
-  ! Time the Enzyme-differentiated (adjoint) solves
+  ! Time the Enzyme-differentiated (adjoint) solves; JVP timings are
+  ! collected in the JacTimes callback during the solve
   do repetition = 1, repetitions
     call system_clock(start_count)
-    call solve_robertson_jtimes(.true., final_y(:, 2), nst(2), jvp_evals(2))
+    call solve_robertson_jtimes(.true., final_y(:, 2), nst(2), jvp_evals(2), jvp_time(2), jvp_n(2))
     call system_clock(end_count)
     ad_times(repetition) = real(end_count - start_count, c_double) / real(clock_rate, c_double)
+    jvp_ratio_sum = jvp_ratio_sum + jvp_time(2) / (jvp_n(2) * primal_times(repetition))
   end do
 
   ! Guard against the optimizer removing the calls
@@ -265,15 +285,15 @@ program robertson_cvode_matrix_free
   write(*, "(a40,es11.4)") "average adjoint / primal time ratio: ", sum(ad_times) / sum(primal_times)
   write(*,*)
   write(*,*) "Table row:"
-  write(*,"(a28,2(1x,'&',1x,i6),3(1x,'&',es11.4),1x,'&',f6.2,1x,'\%\\')") "Robertson (unsteady)", &
+  write(*,"(a28,2(1x,'&',1x,i6),3(1x,'&',es11.4),2(1x,'&',f6.2),1x,'\%\\')") "Robertson (unsteady)", &
     jvp_evals, sum(primal_times) / repetitions, sum(ref_times) / repetitions, &
-    sum(ad_times) / repetitions, (sum(ad_times) / sum(ref_times) - 1.0) * 100
+    sum(ad_times) / repetitions, (sum(ad_times) / sum(ref_times) - 1.0) * 100, (jvp_ratio_sum / repetitions - 1.0) * 100
   if (len_trim(table_file) > 0) then
     open (newunit=row_unit, file=table_file, position="append", status="old", action="write", iostat=ios)
     if (ios /= 0) error stop "cannot open table file"
-    write (row_unit, "(a28,2(1x,'&',1x,i6),3(1x,'&',es11.4),1x,'&',f6.2,1x,'\%\\')") "Robertson (unsteady)", &
+    write (row_unit, "(a28,2(1x,'&',1x,i6),3(1x,'&',es11.4),2(1x,'&',f6.2),1x,'\%\\')") "Robertson (unsteady)", &
       jvp_evals, sum(primal_times) / repetitions, sum(ref_times) / repetitions, &
-      sum(ad_times) / repetitions, (sum(ad_times) / sum(ref_times) - 1.0) * 100
+      sum(ad_times) / repetitions, (sum(ad_times) / sum(ref_times) - 1.0) * 100, (jvp_ratio_sum / repetitions - 1.0) * 100
     close (row_unit)
   end if
 end program robertson_cvode_matrix_free

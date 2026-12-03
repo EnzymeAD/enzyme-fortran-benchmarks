@@ -189,7 +189,7 @@ if [ "${TABLE_MODE}" -ne 0 ]; then
   fi
   rows_file="$(mktemp)"
   trap 'rm -f "${rows_file}"' EXIT
-  : > "${rows_file}"
+  : >"${rows_file}"
   for bench in "${bench_list[@]}"; do
     run_benchmark "${bench}" "${rows_file}" || exit 1
   done
@@ -201,9 +201,9 @@ if [ "${TABLE_MODE}" -ne 0 ]; then
     cat <<EOF
 \\begin{table*}[ht]
     \\centering
-    \\begin{tabular}{c|cc|cccc}
-        & \\multicolumn{2}{c|}{${count_col}} & \\multicolumn{4}{c}{Time (s)}\\\\
-        ODE & Reference & Enzyme & Primal & Reference & Enzyme & Relative difference\\\\
+    \\begin{tabular}{c|cc|ccccc}
+        & \\multicolumn{2}{c|}{${count_col}} & \\multicolumn{5}{c}{Time (s)} & \\\\
+        ODE & Reference & Enzyme & Primal & Reference & Enzyme & AD vs reference & AD vs primal\\\\
         \\hline
 EOF
     cat "${rows_file}"
@@ -217,7 +217,7 @@ EOF
     \\label{${label}}
 \\end{table*}
 EOF
-  } > "${output}"
+  } >"${output}"
   echo "Wrote ${output}"
   exit 0
 fi

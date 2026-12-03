@@ -110,7 +110,7 @@ program bratu_unsteady_assembled_timing
   integer(int64) :: start_count, end_count, clock_rate
   real(dp) :: dx, x(n), f(n), u_sample(n)
   real(dp) :: jac_ad(n, n), jac_ref(n, n), jac_acc
-  real(dp) :: primal_acc
+  real(dp) :: primal_acc, jac_ratio_sum
   real(dp), allocatable :: primal_times(:), ref_times(:), ad_times(:)
   character(len=32) :: repetitions_arg
   character(len=512) :: table_file
@@ -162,11 +162,13 @@ program bratu_unsteady_assembled_timing
   end do
 
   ! Time the Enzyme-differentiated (adjoint) Jacobian assembly calls
+  jac_ratio_sum = 0.0_dp
   do repetition = 1, repetitions
     call system_clock(start_count)
     call jacobian_ad(n, dx, lambda, u_sample, jac_ad)
     call system_clock(end_count)
     ad_times(repetition) = real(end_count - start_count, dp) / real(clock_rate, dp)
+    jac_ratio_sum = jac_ratio_sum + ad_times(repetition) / primal_times(repetition)
     jac_acc = jac_acc + sum(jac_ad)
   end do
 
@@ -189,15 +191,15 @@ program bratu_unsteady_assembled_timing
   write(*, "(a40,es11.4)") "average adjoint / primal time ratio: ", sum(ad_times) / sum(primal_times)
   write(*,*)
   write(*,*) "Table row:"
-  write(*,"(a28,2(1x,'&',1x,i6),3(1x,'&',es11.4),1x,'&',f6.2,1x,'\%\\')") "Bratu assembly", &
+  write(*,"(a28,2(1x,'&',1x,i6),3(1x,'&',es11.4),2(1x,'&',f6.2),1x,'\%\\')") "Bratu assembly", &
     3 * n, 3 * n, sum(primal_times) / repetitions, sum(ref_times) / repetitions, &
-    sum(ad_times) / repetitions, (sum(ad_times) / sum(ref_times) - 1.0) * 100
+    sum(ad_times) / repetitions, (sum(ad_times) / sum(ref_times) - 1.0) * 100, (jac_ratio_sum / repetitions - 1.0) * 100
   if (len_trim(table_file) > 0) then
     open (newunit=row_unit, file=table_file, position="append", status="old", action="write", iostat=ios)
     if (ios /= 0) error stop "cannot open table file"
-    write (row_unit, "(a28,2(1x,'&',1x,i6),3(1x,'&',es11.4),1x,'&',f6.2,1x,'\%\\')") "Bratu assembly", &
+    write (row_unit, "(a28,2(1x,'&',1x,i6),3(1x,'&',es11.4),2(1x,'&',f6.2),1x,'\%\\')") "Bratu assembly", &
       3 * n, 3 * n, sum(primal_times) / repetitions, sum(ref_times) / repetitions, &
-      sum(ad_times) / repetitions, (sum(ad_times) / sum(ref_times) - 1.0) * 100
+      sum(ad_times) / repetitions, (sum(ad_times) / sum(ref_times) - 1.0) * 100, (jac_ratio_sum / repetitions - 1.0) * 100
     close (row_unit)
   end if
 
