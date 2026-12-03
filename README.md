@@ -104,20 +104,27 @@ netCDF-Fortran.
 
 The benchmarks under `benchmarks/fiats/` run examples from the
 [Fiats](https://github.com/EnzymeAD/fiats) neural-network library with
-[fpm](https://fpm.fortran-lang.org/), inside the checkout given by
-`-DFIATS_PREFIX` (default: the `applications/fiats` submodule on the current
-branch). Two training examples (`learn-addition`, `learn-power-series`) time
-training, and `concurrent-inferences` (the case from `damian.md`) times
-263x15x317 concurrent inferences of the E3SM aerosol surrogate model; set
-`-DFIATS_MODEL_JSON=/path/to/model.json` (downloaded from the paper linked in
-`damian.md`) to enable it, otherwise it is skipped. Differentiation happens
-at link time: `-flto` via `--flag` and `LLDEnzyme` loaded into `ld.lld` via
-`FPM_LDFLAGS`, with the plugin path exposed as `%enzymeLldPlugin`. The flags
-are passed explicitly rather than via fiats' `enzyme-lto` profile so the same
-RUN lines work on the fiats `main` branch (no `__enzyme_autodiff` calls, so
-LLDEnzyme is a no-op and the hand-coded back-propagation runs): point
-`FIATS_PREFIX` at a `main` checkout to benchmark the baseline against the
-current branch.
+[fpm](https://fpm.fortran-lang.org/): two training examples (`learn-addition`,
+`learn-power-series`) and `concurrent-inferences`, which times 263x15x317
+concurrent inferences of the E3SM aerosol surrogate model (`FIATS_MODEL_JSON`,
+downloaded from
+https://ucar-sea.github.io/SEA-ISS-2025-Cloud-microphysics-training/notebooks/paper-notebook.html#,
+without it the test is skipped). Differentiation happens at link time:
+`-flto` via `--flag` and `LLDEnzyme` loaded into `ld.lld` via `FPM_LDFLAGS`,
+with the plugin path exposed to lit as `%lldEnzymePlugin` and the checkout
+as `%fiats` (`-DFIATS_PREFIX`, default: the `applications/fiats` submodule on
+the current branch).
+
+For the timing comparison, `bench.sh` runs each fiats benchmark in both
+checkouts — `FIATS_PREFIX` (Enzyme version: `-flto` plus `LLDEnzyme`) and
+`FIATS_MAIN` (reference: fiats `main`, hand-coded back-propagation; the flags
+are passed explicitly rather than via the `enzyme-lto` profile so the same
+command works on both branches) — and writes a LaTeX table to `table_fiats.tex`:
+
+```sh
+FIATS_MAIN=/path/to/fiats-main FIATS_MODEL_JSON=/path/to/model.json \
+  ./bench.sh fiats
+```
 
 ## Benchmarks
 
