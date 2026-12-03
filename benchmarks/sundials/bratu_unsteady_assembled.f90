@@ -106,21 +106,26 @@ program bratu_unsteady_assembled_timing
   implicit none
   integer, parameter :: n = 200
   real(dp), parameter :: lambda = 1.0_dp
-  integer :: args, i, repetition, repetitions, ios
+  integer :: args, i, repetition, repetitions, ios, row_unit
   integer(int64) :: start_count, end_count, clock_rate
   real(dp) :: dx, x(n), f(n), u_sample(n)
   real(dp) :: jac_ad(n, n), jac_ref(n, n), jac_acc
   real(dp) :: primal_acc
   real(dp), allocatable :: primal_times(:), ref_times(:), ad_times(:)
   character(len=32) :: repetitions_arg
+  character(len=512) :: table_file
 
   repetitions = 9
+  table_file = ""
   args = command_argument_count()
-  if (args > 1) error stop "usage: bratu_unstead_assembled [repetitions]"
-  if (args == 1) then
+  if (args > 2) error stop "usage: bratu_unstead_assembled [repetitions] [table_file]"
+  if (args >= 1) then
     call get_command_argument(1, repetitions_arg)
     read (repetitions_arg, *, iostat=ios) repetitions
     if (ios /= 0 .or. repetitions < 1) error stop "repetitions must be a positive integer"
+  end if
+  if (args == 2) then
+    call get_command_argument(2, table_file)
   end if
   allocate (primal_times(repetitions), ref_times(repetitions), ad_times(repetitions))
 
@@ -184,9 +189,17 @@ program bratu_unsteady_assembled_timing
   write(*, "(a40,es11.4)") "average adjoint / primal time ratio: ", sum(ad_times) / sum(primal_times)
   write(*,*)
   write(*,*) "Table row:"
-  write(*,"(a20,2(1x,'&',1x,i6),3(1x,'&',es11.4),1x,'&',1x,f6.2,'\\%\\')") "Bratu assembly", &
+  write(*,"(a28,2(1x,'&',1x,i6),3(1x,'&',es11.4),1x,'&',f6.2,1x,'\%\\')") "Bratu assembly", &
     3 * n, 3 * n, sum(primal_times) / repetitions, sum(ref_times) / repetitions, &
     sum(ad_times) / repetitions, (sum(ad_times) / sum(ref_times) - 1.0) * 100
+  if (len_trim(table_file) > 0) then
+    open (newunit=row_unit, file=table_file, position="append", status="old", action="write", iostat=ios)
+    if (ios /= 0) error stop "cannot open table file"
+    write (row_unit, "(a28,2(1x,'&',1x,i6),3(1x,'&',es11.4),1x,'&',f6.2,1x,'\%\\')") "Bratu assembly", &
+      3 * n, 3 * n, sum(primal_times) / repetitions, sum(ref_times) / repetitions, &
+      sum(ad_times) / repetitions, (sum(ad_times) / sum(ref_times) - 1.0) * 100
+    close (row_unit)
+  end if
 
 end program bratu_unsteady_assembled_timing
 

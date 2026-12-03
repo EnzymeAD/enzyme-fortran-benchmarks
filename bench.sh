@@ -9,8 +9,9 @@
 #   -t, --table           regenerate table1.tex from scratch: run the SUNDIALS
 #                         Jacobian-free benchmarks in table order, each appending
 #                         its row to a scratch file, then write the complete
-#                         table (skeleton below plus the measured rows) to
-#                         table1.tex
+#                         table (skeleton plus the measured rows) to table1.tex
+#   -T, --table2          same, for table2.tex, using the assembled-Jacobian
+#                         benchmarks and a "Newton iterations" column
 #   -l, --list            list the discovered benchmarks and exit
 #   -h, --help            show this help
 #
@@ -31,15 +32,19 @@ TABLE_MODE=0
 FILTERS=()
 
 # The Jacobian-free SUNDIALS benchmarks in the order their rows appear in
-# table1.tex.
-TABLE_BENCHMARKS=(
+# table1.tex, and the assembled-Jacobian ones for table2.tex.
+TABLE1_BENCHMARKS=(
   "sundials/bratu_steady"
   "sundials/bratu_unsteady_matrix_free"
   "sundials/robertson_cvode_matrix_free"
 )
+TABLE2_BENCHMARKS=(
+  "sundials/bratu_unsteady_assembled"
+  "sundials/robertson_cvode_assembled"
+)
 
 usage() {
-  sed -n '2,19p' "${BASH_SOURCE[0]}"
+  sed -n '2,21p' "${BASH_SOURCE[0]}"
 }
 
 while [ $# -gt 0 ]; do
@@ -62,6 +67,10 @@ while [ $# -gt 0 ]; do
     ;;
   -t | --table)
     TABLE_MODE=1
+    shift
+    ;;
+  -T | --table2)
+    TABLE_MODE=2
     shift
     ;;
   -h | --help)
@@ -162,37 +171,51 @@ run_benchmark() {
   echo
 }
 
-if [ "${TABLE_MODE}" -eq 1 ]; then
-  output="${REPO_ROOT}/table1.tex"
+if [ "${TABLE_MODE}" -ne 0 ]; then
+  if [ "${TABLE_MODE}" -eq 1 ]; then
+    output="${REPO_ROOT}/table1.tex"
+    eval "bench_list=(\"\${TABLE1_BENCHMARKS[@]}\")"
+    eval_count="${#TABLE1_BENCHMARKS[@]}"
+    count_col="Krylov iterations"
+    label="tab:bench:sundials-jfnk"
+    caption="Runtime comparison for a selection of Jacobian-free SUNDIALS examples."
+  else
+    output="${REPO_ROOT}/table2.tex"
+    eval "bench_list=(\"\${TABLE2_BENCHMARKS[@]}\")"
+    eval_count="${#TABLE2_BENCHMARKS[@]}"
+    count_col="Newton iterations"
+    label="tab:bench:sundials-assembled"
+    caption="Runtime comparison for Jacobian assembly in a selection of SUNDIALS examples."
+  fi
   rows_file="$(mktemp)"
   trap 'rm -f "${rows_file}"' EXIT
   : > "${rows_file}"
-  for bench in "${TABLE_BENCHMARKS[@]}"; do
+  for bench in "${bench_list[@]}"; do
     run_benchmark "${bench}" "${rows_file}" || exit 1
   done
-  if [ "$(grep -c . "${rows_file}")" -ne "${#TABLE_BENCHMARKS[@]}" ]; then
-    echo "error: expected ${#TABLE_BENCHMARKS[@]} table rows, got $(grep -c . "${rows_file}")" >&2
+  if [ "$(grep -c . "${rows_file}")" -ne "${eval_count}" ]; then
+    echo "error: expected ${eval_count} table rows, got $(grep -c . "${rows_file}")" >&2
     exit 1
   fi
   {
-    cat <<'EOF'
-\begin{table*}[ht]
-    \centering
-    \begin{tabular}{c|cc|cccc}
-        & \multicolumn{2}{c|}{Krylov iterations} & \multicolumn{4}{c}{Time (s)}\\
-        ODE & Reference & Enzyme & Primal & Reference & Enzyme & Relative difference\\
-        \hline
+    cat <<EOF
+\\begin{table*}[ht]
+    \\centering
+    \\begin{tabular}{c|cc|cccc}
+        & \\multicolumn{2}{c|}{${count_col}} & \\multicolumn{4}{c}{Time (s)}\\\\
+        ODE & Reference & Enzyme & Primal & Reference & Enzyme & Relative difference\\\\
+        \\hline
 EOF
     cat "${rows_file}"
-    cat <<'EOF'
-    \end{tabular}
-    \caption{
-        Runtime comparison for a selection of Jacobian-free SUNDIALS examples.
-        For the `Reference' timings, analytical formulae are used for the Jacobians, whereas for the `Enzyme' timings, Jacobians are computed by forward mode calls using Enzyme.
-        All timings are averaged over 9 runs and given to five significant figures.
+    cat <<EOF
+    \\end{tabular}
+    \\caption{
+        ${caption}
+        For the \`Reference' timings, analytical formulae are used for the Jacobians, whereas for the \`Enzyme' timings, Jacobians are computed by forward mode calls using Enzyme.
+        All timings are averaged over ${REPETITIONS} runs and given to five significant figures.
     }
-    \label{tab:bench:sundials}
-\end{table*}
+    \\label{${label}}
+\\end{table*}
 EOF
   } > "${output}"
   echo "Wrote ${output}"
