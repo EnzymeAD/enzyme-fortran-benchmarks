@@ -337,9 +337,9 @@ run_fiats() {
   rm -f "${rows_file}"
 
   local enz_time ref_time ratio
-  enz_time=$(printf '%s\n' "${enz_rows[0]}" | awk -F'&' '{ gsub(/[ \t\\]/, "", $2); printf "%.4f", $2 }')
+  enz_time=$(printf '%s\n' "${enz_rows[0]}" | awk -F'&' '{ gsub(/[ \t\\]/, "", $2); printf "%.4E", $2 }')
   if [ "${have_ref}" = "1" ]; then
-    ref_time=$(printf '%s\n' "${ref_rows[0]}" | awk -F'&' '{ gsub(/[ \t\\]/, "", $2); printf "%.4f", $2 }')
+    ref_time=$(printf '%s\n' "${ref_rows[0]}" | awk -F'&' '{ gsub(/[ \t\\]/, "", $2); printf "%.4E", $2 }')
     ratio=$(awk -v e="${enz_time}" -v r="${ref_time}" \
       'BEGIN { printf "%+.2f \\%%", 100 * (e - r) / r }')
     FIATS_ROWS+=("${label} & ${ref_time} & ${enz_time} & ${ratio} \\\\")
