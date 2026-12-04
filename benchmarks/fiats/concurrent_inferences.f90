@@ -10,3 +10,5 @@
 
 ! CHECK: variable          mean           stdev
 ! CHECK: t_dc
+! CHECK: Table row:
+! CHECK: Surrogate & {{.*}} \
