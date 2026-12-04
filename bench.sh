@@ -438,7 +438,7 @@ if [ ${#FIATS_ROWS[@]} -gt 0 ]; then
   # Table row order: Addition, Power series, Surrogate.
   FIATS_ORDER=("Addition" "Power series" "Surrogate")
   {
-    echo '\begin{table*}[ht]'
+    echo '\begin{table}[ht]'
     echo '    \centering'
     echo '    \begin{tabular}{c|cc|c}'
     echo '        Benchmark & Reference (s) & Enzyme (s) & AD vs reference \\'
@@ -458,7 +458,7 @@ if [ ${#FIATS_ROWS[@]} -gt 0 ]; then
     echo "        All timings are averaged over ${REPETITIONS} runs and given to five significant figures."
     echo '    }'
     echo '    \label{tab:bench:fiats}'
-    echo '\end{table*}'
+    echo '\end{table}'
   } >"${TABLE_FILE}"
   echo
   echo "Fiats timing table written to ${TABLE_FILE}"
