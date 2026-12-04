@@ -279,7 +279,7 @@ run_fiats() {
     label="Surrogate"
     if [ -z "${FIATS_MODEL_JSON}" ]; then
       echo "skipping fiats/${name}: FIATS_MODEL_JSON is not set (row kept as placeholder)" >&2
-      FIATS_ROWS+=("${label} & -- & -- & -- \\")
+      FIATS_ROWS+=("${label} & -- & -- & -- \\\\")
       return 0
     fi
     run_args="--network ${FIATS_MODEL_JSON} --trials ${REPETITIONS} --do-concurrent"
@@ -342,10 +342,10 @@ run_fiats() {
     ref_time=$(printf '%s\n' "${ref_rows[0]}" | awk -F'&' '{ gsub(/[ \t\\]/, "", $2); printf "%.4f", $2 }')
     ratio=$(awk -v e="${enz_time}" -v r="${ref_time}" \
       'BEGIN { printf "%+.2f \\%%", 100 * (e - r) / r }')
-    FIATS_ROWS+=("${label} & ${ref_time} & ${enz_time} & ${ratio} \\")
+    FIATS_ROWS+=("${label} & ${ref_time} & ${enz_time} & ${ratio} \\\\")
     echo "fiats/${name}: Enzyme ${enz_time} s, reference ${ref_time} s (in-code average of ${REPETITIONS} runs)"
   else
-    FIATS_ROWS+=("${label} & -- & ${enz_time} & -- \\")
+    FIATS_ROWS+=("${label} & -- & ${enz_time} & -- \\\\")
     echo "fiats/${name}: Enzyme ${enz_time} s (in-code average of ${REPETITIONS} runs)"
   fi
 }
