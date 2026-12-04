@@ -87,6 +87,11 @@ lit `Output` directories. It discovers every benchmark automatically and
 accepts name filters (`./bench.sh bratu`) and a repetition count
 (`-r/--repetitions N`, default 9). See `./bench.sh --help`.
 
+For reproducible timings, `bench.sh` runs every benchmark with address
+sanitizers off, link-time randomization (ASLR) disabled (`LD_BIND_NOW=1`), and optional CPU binding: set `BENCH_TASKSET` to a CPU list to pin the benchmark
+processes with `taskset`, e.g. `BENCH_TASKSET=0-7 ./bench.sh`. The SUNDIALS
+dependency is also built with all of its sanitizer options explicitly off.
+
 ### OpenAD benchmarks
 
 The benchmarks under `benchmarks/openad/` differentiate examples that ship

@@ -26,6 +26,13 @@
 #   ENZYME_BINARY_DIR Enzyme build tree providing LLDEnzyme-<ver>.so
 #                    (default: ../enzyme/build/flang)
 #   FPM               fpm executable (default: fpm on PATH)
+#   BENCH_TASKSET     CPU list passed to taskset when running each benchmark
+#                     (default: empty, i.e. the process may bind to any CPU)
+#
+# Benchmarking setup (as on the sundials-rework branch): address sanitizers
+# are off and link-time randomization (ASLR) is disabled for the benchmark
+# processes via LD_BIND_NOW=1, and CPU binding is allowed through taskset
+# (BENCH_TASKSET, e.g. BENCH_TASKSET=0-7 ./bench.sh).
 #
 # The benchmarks under benchmarks/fiats are fpm examples, not compiled
 # binaries: for each of them this script runs the example once in FIATS_PREFIX
@@ -57,6 +64,17 @@ if [ -z "${ENZYME_LLD_PLUGIN:-}" ]; then
   ENZYME_LLD_PLUGIN="$(ls "${ENZYME_BINARY_DIR}/Enzyme/LLDEnzyme-"*.so 2>/dev/null | head -n1 || true)"
 fi
 FPM="${FPM:-fpm}"
+BENCH_TASKSET="${BENCH_TASKSET:-}"
+
+# Benchmark process environment: disable link-time randomization (ASLR) so
+# runs are comparable, and allow binding to a fixed CPU set via taskset.
+run_bench() {
+  if [ -n "${BENCH_TASKSET}" ] && command -v taskset >/dev/null 2>&1; then
+    taskset -c "${BENCH_TASKSET}" env LD_BIND_NOW=1 "$@"
+  else
+    env LD_BIND_NOW=1 "$@"
+  fi
+}
 
 usage() {
   sed -n '2,27p' "${BASH_SOURCE[0]}"
@@ -184,11 +202,11 @@ run_fpm() {
     (cd "${prefix}" &&
       ENZYME_LLD_PLUGIN="${ENZYME_LLD_PLUGIN}" \
         FPM_LDFLAGS="-fuse-ld=lld -Wl,--load-pass-plugin=${ENZYME_LLD_PLUGIN}" \
-        "${FPM}" run --example "${example}" --compiler flang \
+        run_bench "${FPM}" run --example "${example}" --compiler flang \
         --flag "${flags} -flto" -- ${run_args} --table-file "${row_file}") || return 1
   else
     (cd "${prefix}" &&
-      "${FPM}" run --example "${example}" --compiler flang \
+      run_bench "${FPM}" run --example "${example}" --compiler flang \
         --flag "${flags}" -- ${run_args} --table-file "${row_file}") || return 1
   fi
 }
@@ -309,7 +327,7 @@ for bench in "${BENCHMARKS[@]}"; do
   fi
   echo "${bench} (repetitions: ${REPETITIONS})"
   echo
-  (cd "${run_dir}" && "${binary}" "${REPETITIONS}")
+  (cd "${run_dir}" && run_bench "${binary}" "${REPETITIONS}")
   echo
   RUN=$((RUN + 1))
 done
