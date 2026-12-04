@@ -132,16 +132,16 @@ hand-coded back-propagation; the flags are passed explicitly rather than via
 the `enzyme-lto` profile so the same command works on both branches), passing
 `-r N` as `--repetitions N`/`--trials N` and a scratch `--table-file` — then
 combines the two rows per benchmark and writes a LaTeX table to
-`table_fiats.tex`:
+`paper/table_fiats.tex`:
 
 ```sh
 ./bench.sh fiats
 ```
 
 (`FIATS_MODEL_JSON` defaults to the `model.json` downloaded at configure time.)
-All three fiats cases land in the same `table_fiats.tex`, ordered Addition, Power
-series, Surrogate; without a model file, Surrogate appears as a `--`
-placeholder row. The optimisation level for all fiats examples is selected
+All three fiats cases land in the same `paper/table_fiats.tex`, ordered
+Addition, Power series, Surrogate; without a model file, Surrogate appears as
+a `--` placeholder row. The optimisation level for all fiats examples is selected
 with `-O`/`--opt-level` (default `-O3`).
 
 ## Benchmarks
