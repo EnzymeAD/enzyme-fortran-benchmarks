@@ -23,8 +23,6 @@
 #   FIATS_MAIN        fiats main checkout used as the reference (default:
 #                    ./fiats-main, the main branch submodule); if unset, the
 #                    fiats benchmarks run only the Enzyme version
-#   FIATS_MODEL_JSON  E3SM surrogate model.json for concurrent-inferences
-#                     (default: build/dependencies/model.json if present)
 #   ENZYME_BINARY_DIR Enzyme build tree providing LLDEnzyme-<ver>.so
 #                    (default: ../enzyme/build/flang)
 #   FPM               fpm executable (default: fpm on PATH)
@@ -36,8 +34,9 @@
 # always come from the Fortran code itself: each run is passed a --table-file
 # scratch path and the example appends its LaTeX table row (in-code
 # system_clock timing, repetition count passed as --repetitions/--trials) to
-# it. The script combines each run's row into a comparison row, prints a
-# LaTeX table and writes it to paper/table_fiats.tex.
+# it (repetition count passed as --repetitions). The script combines each run's
+# row into a comparison row, prints a LaTeX table and writes it to
+# paper/table_fiats.tex.
 
 set -e
 
@@ -45,7 +44,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="${SCRIPT_DIR}"
 SUPER_REPO="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
-REPETITIONS=9
+REPETITIONS=1
 OPT_LEVEL="-O3"
 BUILD_DIR="${REPO_ROOT}/build"
 LIST_ONLY=0
@@ -53,11 +52,6 @@ FILTERS=()
 
 FIATS_PREFIX="${FIATS_PREFIX:-${REPO_ROOT}/fiats-enzyme}"
 FIATS_MAIN="${FIATS_MAIN:-${REPO_ROOT}/fiats-main}"
-# Default to the model.json downloaded at configure time, if present.
-FIATS_MODEL_JSON="${FIATS_MODEL_JSON:-${REPO_ROOT}/build/dependencies/model.json}"
-if [ ! -f "${FIATS_MODEL_JSON}" ]; then
-  FIATS_MODEL_JSON=""
-fi
 ENZYME_BINARY_DIR="${ENZYME_BINARY_DIR:-${SUPER_REPO}/enzyme/build/flang}"
 if [ -z "${ENZYME_LLD_PLUGIN:-}" ]; then
   ENZYME_LLD_PLUGIN="$(ls "${ENZYME_BINARY_DIR}/Enzyme/LLDEnzyme-"*.so 2>/dev/null | head -n1 || true)"
@@ -140,8 +134,7 @@ while IFS= read -r script; do
 done < <(find "${EXEC_ROOT}" -name '*.f90.script' | sort)
 
 # The fiats benchmarks are fpm examples: discover them from the source tree
-# so they are also found when their lit test was skipped (e.g.
-# concurrent-inferences without FIATS_MODEL_JSON at configure time).
+# so they are also found when their lit test was skipped.
 while IFS= read -r f; do
   name="fiats/$(basename "${f}" .f90)"
   found=0
@@ -217,15 +210,10 @@ run_fiats() {
     label="Power series"
     run_args="--output-file $(mktemp -u /tmp/fiats-bench-XXXXXX).json --repetitions ${REPETITIONS}"
     ;;
-  concurrent_inferences)
-    example="concurrent-inferences"
+  learn_saturated_mixing_ratio)
+    example="learn-saturated-mixing-ratio"
     label="Surrogate"
-    if [ -z "${FIATS_MODEL_JSON}" ]; then
-      echo "skipping fiats/${name}: FIATS_MODEL_JSON is not set (row kept as placeholder)" >&2
-      FIATS_ROWS+=("${label} & -- & -- & -- \\\\")
-      return 0
-    fi
-    run_args="--network ${FIATS_MODEL_JSON} --trials ${REPETITIONS} --do-concurrent"
+    run_args="--output-file $(mktemp -u /tmp/fiats-bench-XXXXXX).json --repetitions ${REPETITIONS}"
     ;;
   *)
     echo "no fiats runner for ${name}" >&2
