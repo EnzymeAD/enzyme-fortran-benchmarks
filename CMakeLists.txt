@@ -158,21 +158,6 @@ foreach(fiats_dir FIATS_PREFIX FIATS_MAIN_PREFIX)
       "init the ${fiats_dir} submodule or point ${fiats_dir} at a fiats checkout")
   endif()
 endforeach()
-# FIATS_MODEL_JSON points at the E3SM surrogate model.json;
-# by default it is downloaded at configure time (BENCH_FIATS_MODEL) from
-# https://ucar-sea.github.io/SEA-ISS-2025-Cloud-microphysics-training/notebooks/paper-notebook.html
-# , without it the concurrent-inferences benchmark is skipped (REQUIRES: fiats-model).
-set(FIATS_MODEL_JSON "" CACHE FILEPATH
-    "Path to the E3SM surrogate model.json for the concurrent-inferences benchmark; downloaded if empty and BENCH_FIATS_MODEL=ON")
-option(BENCH_FIATS_MODEL "Download the E3SM surrogate model.json for the fiats concurrent-inferences benchmark" ON)
-if(NOT FIATS_MODEL_JSON AND BENCH_FIATS_MODEL)
-  set(FIATS_MODEL_JSON "${CMAKE_CURRENT_BINARY_DIR}/dependencies/model.json")
-  file(DOWNLOAD
-    "https://ucar-sea.github.io/SEA-ISS-2025-Cloud-microphysics-training/_downloads/ee21d6b30c994f74dd4d0f1697cb7c5e/model.json"
-    "${FIATS_MODEL_JSON}"
-    EXPECTED_HASH SHA256=0241aab9b83adaaf93fe315a4757bb25a7d8bc062ecd1526987bf50d57b798b3
-    SHOW_PROGRESS)
-endif()
 find_program(BENCH_FPM_EXECUTABLE NAMES fpm)
 if(NOT BENCH_FPM_EXECUTABLE)
   message(WARNING "fpm not found on PATH; the Fiats benchmarks will fail")

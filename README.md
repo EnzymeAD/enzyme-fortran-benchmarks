@@ -106,12 +106,12 @@ netCDF-Fortran.
 
 The benchmarks under `benchmarks/fiats/` run examples from the
 [Fiats](https://github.com/EnzymeAD/fiats) neural-network library with
-[fpm](https://fpm.fortran-lang.org/): two training examples (`learn-addition`,
-`learn-power-series`) and `concurrent-inferences`, which times 263x15x317
- concurrent inferences of the E3SM aerosol surrogate model. The `model.json` is
-downloaded at configure time from the paper linked in `damian.md` (SHA-256
-pinned, `-DBENCH_FIATS_MODEL=OFF` skips it) unless `-DFIATS_MODEL_JSON` points
-at an existing file; without it the test is skipped. Differentiation happens at link time:
+[fpm](https://fpm.fortran-lang.org/): three training examples (`learn-addition`,
+`learn-power-series`, `learn-saturated-mixing-ratio`). The last one trains a
+surrogate of the ICAR SB04 cloud-microphysics saturated-mixing-ratio function
+— the `train-cloud-microphysics` proxy of the
+[SEA-ISS-2025 paper notebook](https://ucar-sea.github.io/SEA-ISS-2025-Cloud-microphysics-training/notebooks/paper-notebook.html)
+Differentiation happens at link time:
 `-flto` via `--flag` and `LLDEnzyme` loaded into `ld.lld` via `FPM_LDFLAGS`,
 with the plugin path exposed to lit as `%lldEnzymePlugin` and the checkout
 as `%fiats` (`-DFIATS_PREFIX`, default: the in-tree `fiats-enzyme` submodule on
@@ -119,9 +119,8 @@ the `enzyme-backprop` branch), with the in-tree `fiats-main` submodule on `main`
 exposed as `%fiatsMain` (`-DFIATS_MAIN_PREFIX`) for the baseline comparison.
 
 All fiats examples time themselves in-code with `system_clock` and always
-write their timing out: the training examples accept `--repetitions <n>` and
-report average/minimum training wall time over that many `train()` calls, and
-`concurrent-inferences` reports mean/stdev over `--trials` inferences. Each
+write their timing out: they accept `--repetitions <n>` and
+report average/minimum training wall time over that many `train()` calls. Each
 example also appends a LaTeX table row (`<label> & <time (s)> \\`) to the file
 given by the optional `--table-file`, the same approach as the SUNDIALS
 benchmarks on the `sundials-rework` branch. For the timing comparison,
@@ -130,7 +129,7 @@ benchmarks on the `sundials-rework` branch. For the timing comparison,
 `LLDEnzyme`) and `FIATS_MAIN` (default `./fiats-main`, reference: fiats `main`,
 hand-coded back-propagation; the flags are passed explicitly rather than via
 the `enzyme-lto` profile so the same command works on both branches), passing
-`-r N` as `--repetitions N`/`--trials N` and a scratch `--table-file` — then
+`-r N` as `--repetitions N` and a scratch `--table-file` — then
 combines the two rows per benchmark and writes a LaTeX table to
 `paper/table_fiats.tex`:
 
@@ -138,16 +137,14 @@ combines the two rows per benchmark and writes a LaTeX table to
 ./bench.sh fiats
 ```
 
-(`FIATS_MODEL_JSON` defaults to the `model.json` downloaded at configure time.)
 All three fiats cases land in the same `paper/table_fiats.tex`, ordered
-Addition, Power series, Surrogate; without a model file, Surrogate appears as
-a `--` placeholder row. The optimisation level for all fiats examples is selected
-with `-O`/`--opt-level` (default `-O3`).
+Addition, Power series, Surrogate. The optimisation level for all fiats
+examples is selected with `-O`/`--opt-level` (default `-O3`).
 
 ## Benchmarks
 
 - [x] Square
 - [x] OpenAD (box model, driven cavity, shallow water)
 - [x] SUNDIALS
-- [x] Fiats (learn-addition, learn-power-series, concurrent-inferences)
+- [x] Fiats (learn-addition, learn-power-series, learn-saturated-mixing-ratio)
 - [ ] MITgcm
