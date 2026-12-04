@@ -118,12 +118,21 @@ as `%fiats` (`-DFIATS_PREFIX`, default: the in-tree `fiats-enzyme` submodule on
 the `enzyme-backprop` branch), with the in-tree `fiats-main` submodule on `main`
 exposed as `%fiatsMain` (`-DFIATS_MAIN_PREFIX`) for the baseline comparison.
 
-For the timing comparison, `bench.sh` runs each fiats benchmark in both
-in-tree submodules — `FIATS_PREFIX` (default `./fiats-enzyme`, Enzyme version:
-`-flto` plus `LLDEnzyme`) and `FIATS_MAIN` (default `./fiats-main`,
-reference: fiats `main`, hand-coded back-propagation; the flags are passed
-explicitly rather than via the `enzyme-lto` profile so the same command works
-on both branches) — and writes a LaTeX table to `table_fiats.tex`:
+All fiats examples time themselves in-code with `system_clock` and always
+write their timing out: the training examples accept `--repetitions <n>` and
+report average/minimum training wall time over that many `train()` calls, and
+`concurrent-inferences` reports mean/stdev over `--trials` inferences. Each
+example also appends a LaTeX table row (`<label> & <time (s)> \\`) to the file
+given by the optional `--table-file`, the same approach as the SUNDIALS
+benchmarks on the `sundials-rework` branch. For the timing comparison,
+`bench.sh` therefore runs each fiats benchmark once in both in-tree submodules —
+`FIATS_PREFIX` (default `./fiats-enzyme`, Enzyme version: `-flto` plus
+`LLDEnzyme`) and `FIATS_MAIN` (default `./fiats-main`, reference: fiats `main`,
+hand-coded back-propagation; the flags are passed explicitly rather than via
+the `enzyme-lto` profile so the same command works on both branches), passing
+`-r N` as `--repetitions N`/`--trials N` and a scratch `--table-file` — then
+combines the two rows per benchmark and writes a LaTeX table to
+`table_fiats.tex`:
 
 ```sh
 ./bench.sh fiats

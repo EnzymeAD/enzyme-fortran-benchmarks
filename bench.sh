@@ -4,7 +4,8 @@
 # Usage: bench.sh [options] [benchmark ...]
 #
 # Options:
-#   -r, --repetitions N   repetition count passed to each benchmark (default: 9)
+#   -r, --repetitions N   repetition count passed to each benchmark's in-code
+#                         timer, --repetitions/--trials (default: 9)
 #   -O, --opt-level OPT   optimisation level passed to the fiats examples
 #                         (default: -O3)
 #   -b, --build-dir DIR   CMake build directory (default: ./build)
@@ -36,11 +37,14 @@
 #   FPM               fpm executable (default: fpm on PATH)
 #
 # The benchmarks under benchmarks/fiats are fpm examples, not compiled
-# binaries: for each of them this script runs the example in FIATS_PREFIX
-# (Enzyme version: -flto plus LLDEnzyme loaded into ld.lld) and in FIATS_MAIN
-# (reference: plain flags, hand-coded back-propagation), times both, and
-# prints a LaTeX table in the style of table1.tex/table2.tex and writes it to
-# table_fiats.tex in this directory.
+# binaries: for each of them this script runs the example once in FIATS_PREFIX
+# (Enzyme version: -flto plus LLDEnzyme loaded into ld.lld) and once in
+# FIATS_MAIN (reference: plain flags, hand-coded back-propagation). Timings
+# always come from the Fortran code itself: each run is passed a --table-file
+# scratch path and the example appends its LaTeX table row (in-code
+# system_clock timing, repetition count passed as --repetitions/--trials) to
+# it. The script combines each run's row into a comparison row, prints a
+# LaTeX table and writes it to table_fiats.tex in this directory.
 
 set -e
 
@@ -232,30 +236,30 @@ if [ "${LIST_ONLY}" -eq 1 ]; then
   exit 0
 fi
 
-# Run one fpm example in the given fiats checkout and echo the wall time in
-# seconds. enzyme=1 adds -flto and loads LLDEnzyme into ld.lld (link-time
-# differentiation); enzyme=0 runs the plain reference build.
-time_fpm() {
-  local prefix="$1" example="$2" flags="$3" enzyme="$4" run_args="$5"
-  local start end
-  start=$(date +%s%N)
+# Run one fpm example in the given fiats checkout, echoing its stdout.
+# enzyme=1 adds -flto and loads LLDEnzyme into ld.lld (link-time
+# differentiation); enzyme=0 runs the plain reference build. The example is
+# always passed --table-file so it appends its LaTeX table row (with the
+# in-code system_clock timing) to the row file: timings always come from
+# Fortran, never from shell-level timing.
+run_fpm() {
+  local prefix="$1" example="$2" flags="$3" enzyme="$4" run_args="$5" row_file="$6"
   if [ "${enzyme}" = "1" ]; then
     (cd "${prefix}" &&
       ENZYME_LLD_PLUGIN="${ENZYME_LLD_PLUGIN}" \
         FPM_LDFLAGS="-fuse-ld=lld -Wl,--load-pass-plugin=${ENZYME_LLD_PLUGIN}" \
         "${FPM}" run --example "${example}" --compiler flang \
-        --flag "${flags} -flto" -- ${run_args} >/dev/null) || return 1
+        --flag "${flags} -flto" -- ${run_args} --table-file "${row_file}") || return 1
   else
     (cd "${prefix}" &&
       "${FPM}" run --example "${example}" --compiler flang \
-        --flag "${flags}" -- ${run_args} >/dev/null) || return 1
+        --flag "${flags}" -- ${run_args} --table-file "${row_file}") || return 1
   fi
-  end=$(date +%s%N)
-  awk -v s="${start}" -v e="${end}" 'BEGIN { printf "%.6f", (e - s) / 1e9 }'
 }
 
-# Run a fiats benchmark in both checkouts, REPETITIONS times each, and append a
-# LaTeX table row "label & ref (s) & enz (s) & ratio \" to FIATS_ROWS.
+# Run a fiats benchmark in both checkouts. Each run appends its LaTeX row
+# "<label> & <time (s)> \\" to the shared row file; afterwards the two rows
+# are combined into "<label> & ref (s) & enz (s) & ratio \\" in FIATS_ROWS.
 run_fiats() {
   local name="$1"
   local example label run_args
@@ -263,19 +267,19 @@ run_fiats() {
   learn_addition)
     example="learn-addition"
     label="Addition"
-    run_args="--output-file $(mktemp -u /tmp/fiats-bench-XXXXXX).json"
+    run_args="--output-file $(mktemp -u /tmp/fiats-bench-XXXXXX).json --repetitions ${REPETITIONS}"
     ;;
   learn_power_series)
     example="learn-power-series"
     label="Power series"
-    run_args="--output-file $(mktemp -u /tmp/fiats-bench-XXXXXX).json"
+    run_args="--output-file $(mktemp -u /tmp/fiats-bench-XXXXXX).json --repetitions ${REPETITIONS}"
     ;;
   concurrent_inferences)
     example="concurrent-inferences"
     label="Surrogate"
     if [ -z "${FIATS_MODEL_JSON}" ]; then
       echo "skipping fiats/${name}: FIATS_MODEL_JSON is not set (row kept as placeholder)" >&2
-      FIATS_ROWS+=("${label} & -- & -- & -- \\\\")
+      FIATS_ROWS+=("${label} & -- & -- & -- \\")
       return 0
     fi
     run_args="--network ${FIATS_MODEL_JSON} --trials ${REPETITIONS} --do-concurrent"
@@ -291,43 +295,58 @@ run_fiats() {
     return 1
   fi
 
-  local r t enz_sum=0 ref_sum=0 have_ref=0
+  local rows_file have_ref=0
+  rows_file="$(mktemp /tmp/fiats-rows-XXXXXX)"
+  : >"${rows_file}"
+
   if [ -n "${FIATS_MAIN}" ]; then
     have_ref=1
   else
     echo "note: FIATS_MAIN is unset; running only the Enzyme version" >&2
   fi
-  for r in $(seq 1 "${REPETITIONS}"); do
-    t=$(time_fpm "${FIATS_PREFIX}" "${example}" "${OPT_LEVEL}" 1 "${run_args}") ||
+
+  run_fpm "${FIATS_PREFIX}" "${example}" "${OPT_LEVEL}" 1 "${run_args}" "${rows_file}" ||
+    {
+      rm -f "${rows_file}"
+      echo "fiats/${name}: Enzyme run failed" >&2
+      return 1
+    }
+  local enz_rows=("$(cat "${rows_file}")")
+  if [ ${#enz_rows[@]} -ne 1 ]; then
+    rm -f "${rows_file}"
+    echo "fiats/${name}: expected 1 table row from the Enzyme run, got ${#enz_rows[@]}" >&2
+    return 1
+  fi
+
+  local ref_rows=()
+  if [ "${have_ref}" = "1" ]; then
+    : >"${rows_file}"
+    run_fpm "${FIATS_MAIN}" "${example}" "${OPT_LEVEL}" 0 "${run_args}" "${rows_file}" ||
       {
-        echo "fiats/${name}: Enzyme run failed" >&2
+        rm -f "${rows_file}"
+        echo "fiats/${name}: reference run failed" >&2
         return 1
       }
-    enz_sum=$(awk -v a="${enz_sum}" -v b="${t}" 'BEGIN { printf "%.6f", a + b }')
-    if [ "${have_ref}" = "1" ]; then
-      t=$(time_fpm "${FIATS_MAIN}" "${example}" "${OPT_LEVEL}" 0 "${run_args}") ||
-        {
-          echo "fiats/${name}: reference run failed" >&2
-          return 1
-        }
-      ref_sum=$(awk -v a="${ref_sum}" -v b="${t}" 'BEGIN { printf "%.6f", a + b }')
+    ref_rows=("$(cat "${rows_file}")")
+    if [ ${#ref_rows[@]} -ne 1 ]; then
+      rm -f "${rows_file}"
+      echo "fiats/${name}: expected 1 table row from the reference run, got ${#ref_rows[@]}" >&2
+      return 1
     fi
-  done
-
-  local enz_avg ref_avg ratio
-  enz_avg=$(awk -v s="${enz_sum}" -v n="${REPETITIONS}" 'BEGIN { printf "%.4f", s / n }')
-  if [ "${have_ref}" = "1" ]; then
-    ref_avg=$(awk -v s="${ref_sum}" -v n="${REPETITIONS}" 'BEGIN { printf "%.4f", s / n }')
-    ratio=$(awk -v e="${enz_avg}" -v r="${ref_avg}" \
-      'BEGIN { printf "%+.2f \\%%", 100 * (e - r) / r }')
-    FIATS_ROWS+=("${label} & ${ref_avg} & ${enz_avg} & ${ratio} \\\\")
-  else
-    FIATS_ROWS+=("${label} & -- & ${enz_avg} & -- \\\\")
   fi
+  rm -f "${rows_file}"
+
+  local enz_time ref_time ratio
+  enz_time=$(printf '%s\n' "${enz_rows[0]}" | awk -F'&' '{ gsub(/[ \t\\]/, "", $2); printf "%.4f", $2 }')
   if [ "${have_ref}" = "1" ]; then
-    echo "fiats/${name}: Enzyme ${enz_avg} s, reference ${ref_avg} s (average of ${REPETITIONS})"
+    ref_time=$(printf '%s\n' "${ref_rows[0]}" | awk -F'&' '{ gsub(/[ \t\\]/, "", $2); printf "%.4f", $2 }')
+    ratio=$(awk -v e="${enz_time}" -v r="${ref_time}" \
+      'BEGIN { printf "%+.2f \\%%", 100 * (e - r) / r }')
+    FIATS_ROWS+=("${label} & ${ref_time} & ${enz_time} & ${ratio} \\")
+    echo "fiats/${name}: Enzyme ${enz_time} s, reference ${ref_time} s (in-code average of ${REPETITIONS} runs)"
   else
-    echo "fiats/${name}: Enzyme ${enz_avg} s (average of ${REPETITIONS})"
+    FIATS_ROWS+=("${label} & -- & ${enz_time} & -- \\")
+    echo "fiats/${name}: Enzyme ${enz_time} s (in-code average of ${REPETITIONS} runs)"
   fi
 }
 
@@ -448,7 +467,7 @@ if [ ${#FIATS_ROWS[@]} -gt 0 ]; then
     echo '        Runtime comparison for the Fiats benchmarks.'
     echo '        The Reference timings use the hand-coded implementation of back-propagation found in,'
     echo '        the Fiats repository, while the Enzyme timings drive back-propagation with Enzyme.'
-    echo "        All timings are averaged over ${REPETITIONS} runs."
+    echo "        All timings are measured in-code (system_clock) and averaged over ${REPETITIONS} runs."
     echo '    }'
     echo '    \label{tab:bench:fiats}'
     echo '\end{table*}'
