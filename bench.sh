@@ -18,8 +18,9 @@
 #
 # Environment:
 #   FIATS_PREFIX      fiats checkout with the Enzyme back-propagation (default:
-#                    ../applications/fiats, i.e. the current branch)
-#   FIATS_MAIN        fiats main checkout used as the reference; if unset, the
+#                    ./fiats-enzyme, the enzyme-backprop branch submodule)
+#   FIATS_MAIN        fiats main checkout used as the reference (default:
+#                    ./fiats-main, the main branch submodule); if unset, the
 #                    fiats benchmarks run only the Enzyme version
 #   FIATS_MODEL_JSON  E3SM surrogate model.json for concurrent-inferences
 #                     (default: build/dependencies/model.json if present)
@@ -46,8 +47,8 @@ BUILD_DIR="${REPO_ROOT}/build"
 LIST_ONLY=0
 FILTERS=()
 
-FIATS_PREFIX="${FIATS_PREFIX:-${SUPER_REPO}/applications/fiats}"
-FIATS_MAIN="${FIATS_MAIN:-}"
+FIATS_PREFIX="${FIATS_PREFIX:-${REPO_ROOT}/fiats-enzyme}"
+FIATS_MAIN="${FIATS_MAIN:-${REPO_ROOT}/fiats-main}"
 # Default to the model.json downloaded at configure time, if present.
 FIATS_MODEL_JSON="${FIATS_MODEL_JSON:-${REPO_ROOT}/build/dependencies/model.json}"
 if [ ! -f "${FIATS_MODEL_JSON}" ]; then

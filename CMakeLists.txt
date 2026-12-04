@@ -141,15 +141,27 @@ if(BENCH_NETCDF_INCLUDE_DIR AND BENCH_NETCDFF_LIBRARY AND BENCH_NETCDF_LIBRARY)
   set(BENCH_NETCDF_LIBS "${BENCH_NETCDFF_LIBRARY} ${BENCH_NETCDF_LIBRARY}")
 endif()
 
-# The Fiats benchmarks run fpm examples inside a fiats checkout: the
-# enzyme-backprop branch by default (the applications/fiats submodule on
-# the current branch), or a main checkout via -DFIATS_PREFIX for the baseline
-# comparison. FIATS_MODEL_JSON points at the E3SM surrogate model.json;
+# The Fiats benchmarks run fpm examples inside the fiats submodules checked
+# out in-tree: fiats-enzyme (the enzyme-backprop branch, differentiation via
+# Enzyme) exposed to lit as %fiats, and fiats-main (the main branch,
+# hand-coded back-propagation) exposed as %fiatsMain for the baseline
+# comparison. Point FIATS_PREFIX/FIATS_MAIN_PREFIX at other fiats checkouts
+# to override them.
+set(FIATS_PREFIX "${CMAKE_CURRENT_SOURCE_DIR}/fiats-enzyme" CACHE PATH
+    "Path to the fiats checkout with Enzyme back-propagation the Fiats benchmarks run in (default: the fiats-enzyme submodule)")
+set(FIATS_MAIN_PREFIX "${CMAKE_CURRENT_SOURCE_DIR}/fiats-main" CACHE PATH
+    "Path to the fiats main checkout used as the baseline comparison (default: the fiats-main submodule)")
+foreach(fiats_dir FIATS_PREFIX FIATS_MAIN_PREFIX)
+  if(NOT EXISTS "${${fiats_dir}}/fpm.toml")
+    message(FATAL_ERROR
+      "Fiats source not found at ${${fiats_dir}}; "
+      "init the ${fiats_dir} submodule or point ${fiats_dir} at a fiats checkout")
+  endif()
+endforeach()
+# FIATS_MODEL_JSON points at the E3SM surrogate model.json;
 # by default it is downloaded at configure time (BENCH_FIATS_MODEL) from
 # https://ucar-sea.github.io/SEA-ISS-2025-Cloud-microphysics-training/notebooks/paper-notebook.html
 # , without it the concurrent-inferences benchmark is skipped (REQUIRES: fiats-model).
-set(FIATS_PREFIX "${CMAKE_CURRENT_SOURCE_DIR}/../applications/fiats" CACHE PATH
-    "Path to the fiats checkout the Fiats benchmarks run in (main branch for the baseline comparison)")
 set(FIATS_MODEL_JSON "" CACHE FILEPATH
     "Path to the E3SM surrogate model.json for the concurrent-inferences benchmark; downloaded if empty and BENCH_FIATS_MODEL=ON")
 option(BENCH_FIATS_MODEL "Download the E3SM surrogate model.json for the fiats concurrent-inferences benchmark" ON)
