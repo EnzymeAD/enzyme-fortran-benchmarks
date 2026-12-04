@@ -44,7 +44,7 @@
 # scratch path and the example appends its LaTeX table row (in-code
 # system_clock timing, repetition count passed as --repetitions/--trials) to
 # it. The script combines each run's row into a comparison row, prints a
-# LaTeX table and writes it to table_fiats.tex in this directory.
+# LaTeX table and writes it to paper/table_fiats.tex.
 
 set -e
 
@@ -446,7 +446,7 @@ for bench in "${BENCHMARKS[@]}"; do
 done
 
 if [ ${#FIATS_ROWS[@]} -gt 0 ]; then
-  TABLE_FILE="${REPO_ROOT}/table_fiats.tex"
+  TABLE_FILE="${REPO_ROOT}/paper/table_fiats.tex"
   # Table row order: Addition, Power series, Surrogate.
   FIATS_ORDER=("Addition" "Power series" "Surrogate")
   {
