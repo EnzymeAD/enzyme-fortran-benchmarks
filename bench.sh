@@ -467,7 +467,7 @@ if [ ${#FIATS_ROWS[@]} -gt 0 ]; then
     echo '        Runtime comparison for the Fiats benchmarks.'
     echo '        The Reference timings use the hand-coded implementation of back-propagation found in,'
     echo '        the Fiats repository, while the Enzyme timings drive back-propagation with Enzyme.'
-    echo "        All timings are measured in-code (system_clock) and averaged over ${REPETITIONS} runs."
+    echo "        All timings are averaged over ${REPETITIONS} runs and given to five significant figures."
     echo '    }'
     echo '    \label{tab:bench:fiats}'
     echo '\end{table*}'
