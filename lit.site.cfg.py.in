@@ -71,13 +71,20 @@ config.substitutions.append(('%netcdfLibs', '@BENCH_NETCDF_LIBS@'))
 if "@BENCH_NETCDF_LIBS@":
     config.available_features.add('netcdf')
 
-# Fiats checkout (FIATS_PREFIX) and fpm, used by the Fiats benchmarks; the
-# E3SM surrogate model.json (FIATS_MODEL_JSON) gates the concurrent-inferences
-# benchmark via the fiats-model feature.
+# Fiats checkouts (FIATS_PREFIX: the fiats-enzyme submodule on the
+# enzyme-backprop branch; FIATS_MAIN_PREFIX: the fiats-main submodule on main)
+# and fpm, used by the Fiats benchmarks; the E3SM surrogate model.json
+# (FIATS_MODEL_JSON) gates the concurrent-inferences benchmark via the
+# fiats-model feature.
+# %fiatsMain must be registered before %fiats: lit applies substitutions in
+# order, and %fiats would otherwise match the prefix of %fiatsMain.
+config.substitutions.append(('%fiatsMain', '@FIATS_MAIN_PREFIX@'))
 config.substitutions.append(('%fiats', '@FIATS_PREFIX@'))
 config.substitutions.append(('%fpm', '@BENCH_FPM_EXECUTABLE@'))
 if os.path.isdir('@FIATS_PREFIX@') and '@BENCH_FPM_EXECUTABLE@':
     config.available_features.add('fiats')
+if os.path.isdir('@FIATS_MAIN_PREFIX@'):
+    config.available_features.add('fiats-main')
 config.fiats_model = '@FIATS_MODEL_JSON@'
 config.substitutions.append(('%modelJson', config.fiats_model))
 if config.fiats_model and os.path.isfile(config.fiats_model):

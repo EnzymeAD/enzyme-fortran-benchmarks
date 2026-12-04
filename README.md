@@ -114,17 +114,19 @@ pinned, `-DBENCH_FIATS_MODEL=OFF` skips it) unless `-DFIATS_MODEL_JSON` points
 at an existing file; without it the test is skipped. Differentiation happens at link time:
 `-flto` via `--flag` and `LLDEnzyme` loaded into `ld.lld` via `FPM_LDFLAGS`,
 with the plugin path exposed to lit as `%lldEnzymePlugin` and the checkout
-as `%fiats` (`-DFIATS_PREFIX`, default: the `applications/fiats` submodule on
-the current branch).
+as `%fiats` (`-DFIATS_PREFIX`, default: the in-tree `fiats-enzyme` submodule on
+the `enzyme-backprop` branch), with the in-tree `fiats-main` submodule on `main`
+exposed as `%fiatsMain` (`-DFIATS_MAIN_PREFIX`) for the baseline comparison.
 
 For the timing comparison, `bench.sh` runs each fiats benchmark in both
-checkouts — `FIATS_PREFIX` (Enzyme version: `-flto` plus `LLDEnzyme`) and
-`FIATS_MAIN` (reference: fiats `main`, hand-coded back-propagation; the flags
-are passed explicitly rather than via the `enzyme-lto` profile so the same
-command works on both branches) — and writes a LaTeX table to `table_fiats.tex`:
+in-tree submodules — `FIATS_PREFIX` (default `./fiats-enzyme`, Enzyme version:
+`-flto` plus `LLDEnzyme`) and `FIATS_MAIN` (default `./fiats-main`,
+reference: fiats `main`, hand-coded back-propagation; the flags are passed
+explicitly rather than via the `enzyme-lto` profile so the same command works
+on both branches) — and writes a LaTeX table to `table_fiats.tex`:
 
 ```sh
-FIATS_MAIN=/path/to/fiats-main ./bench.sh fiats
+./bench.sh fiats
 ```
 
 (`FIATS_MODEL_JSON` defaults to the `model.json` downloaded at configure time.)

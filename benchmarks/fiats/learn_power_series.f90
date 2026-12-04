@@ -1,11 +1,14 @@
-! REQUIRES: fortran, flangenzyme_lld, fiats
+! REQUIRES: fortran, flangenzyme_lld, fiats, fiats-main
 ! RUN: cd %fiats && ENZYME_LLD_PLUGIN=%lldEnzymePlugin FPM_LDFLAGS="-fuse-ld=lld -Wl,--load-pass-plugin=%lldEnzymePlugin" %fpm run --example learn-power-series --compiler flang --flag "-O1 -flto" -- --output-file %t.network.json | FileCheck %s
+! RUN: cd %fiatsMain && %fpm run --example learn-power-series --compiler flang --flag "-O1" -- --output-file %t.network.json | FileCheck %s
 
 ! Fiats training benchmark (example/learn-power-series.F90): trains a
 ! [8,196,196,196,196,6] ReLU network on 10 input/output pairs for 10000 epochs.
-! Same Enzyme-backprop-vs-manual comparison as learn_addition.f90; the flags
-! are passed explicitly rather than via the enzyme-lto profile so the RUN
-! line works unchanged on fiats main. Note the example also writes
+! Same Enzyme-backprop-vs-manual comparison as learn_addition.f90 (run in the
+! fiats-enzyme submodule %fiats with Enzyme, in the fiats-main submodule
+! %fiatsMain with hand-coded back-propagation); the flags are passed
+! explicitly rather than via the enzyme-lto profile so the RUN line works
+! unchanged on both branches. Note the example also writes
 ! initial-network.json into the fiats directory.
 
 ! CHECK: Cost
