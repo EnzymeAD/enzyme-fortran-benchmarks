@@ -9,3 +9,6 @@
 	path = fiats-enzyme
 	url = git@github.com:EnzymeAD/fiats.git
 	branch = enzyme-backprop
+[submodule "paper"]
+	path = paper
+	url = https://git@git.overleaf.com/6a72f5a3c1e715795ff8ab94
