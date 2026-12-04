@@ -38,10 +38,12 @@ cmake -G Ninja -S . -B build \
 ## Running
 
 ```sh
-cmake --build build --target bench-enzyme-fortran
+RUN_TESTS=1 ./build.sh        # or: cmake --build build --target bench-enzyme-fortran
 ```
 
-The suite is also registered with CTest, so `ctest --test-dir build` works too.
+By default `build.sh` only configures and builds the dependencies; set
+`RUN_TESTS=1` to also run the lit suite. The suite is also registered with
+CTest, so `ctest --test-dir build` works too.
 
 Each benchmark is a `.f90` file under `benchmarks/` carrying `! RUN:` /
 `! CHECK:` lit directives. The lit configuration provides the same
@@ -100,10 +102,49 @@ timing it. They build with full LTO through FlangEnzyme's config file
 (`REQUIRES: flangenzyme_lld`), and the shallow water benchmark needs
 netCDF-Fortran.
 
+### Fiats benchmarks
+
+The benchmarks under `benchmarks/fiats/` run examples from the
+[Fiats](https://github.com/EnzymeAD/fiats) neural-network library with
+[fpm](https://fpm.fortran-lang.org/): three training examples (`learn-addition`,
+`learn-power-series`, `learn-saturated-mixing-ratio`). The last one trains a
+surrogate of the ICAR SB04 cloud-microphysics saturated-mixing-ratio function
+— the `train-cloud-microphysics` proxy of the
+[SEA-ISS-2025 paper notebook](https://ucar-sea.github.io/SEA-ISS-2025-Cloud-microphysics-training/notebooks/paper-notebook.html)
+Differentiation happens at link time:
+`-flto` via `--flag` and `LLDEnzyme` loaded into `ld.lld` via `FPM_LDFLAGS`,
+with the plugin path exposed to lit as `%lldEnzymePlugin` and the checkout
+as `%fiats` (`-DFIATS_PREFIX`, default: the in-tree `fiats-enzyme` submodule on
+the `enzyme-backprop` branch), with the in-tree `fiats-main` submodule on `main`
+exposed as `%fiatsMain` (`-DFIATS_MAIN_PREFIX`) for the baseline comparison.
+
+All fiats examples time themselves in-code with `system_clock` and always
+write their timing out: they accept `--repetitions <n>` and
+report average/minimum training wall time over that many `train()` calls. Each
+example also appends a LaTeX table row (`<label> & <time (s)> \\`) to the file
+given by the optional `--table-file`, the same approach as the SUNDIALS
+benchmarks on the `sundials-rework` branch. For the timing comparison,
+`bench.sh` therefore runs each fiats benchmark once in both in-tree submodules —
+`FIATS_PREFIX` (default `./fiats-enzyme`, Enzyme version: `-flto` plus
+`LLDEnzyme`) and `FIATS_MAIN` (default `./fiats-main`, reference: fiats `main`,
+hand-coded back-propagation; the flags are passed explicitly rather than via
+the `enzyme-lto` profile so the same command works on both branches), passing
+`-r N` as `--repetitions N` and a scratch `--table-file` — then
+combines the two rows per benchmark and writes a LaTeX table to
+`paper/table_fiats.tex`:
+
+```sh
+./bench.sh fiats
+```
+
+All three fiats cases land in the same `paper/table_fiats.tex`, ordered
+Addition, Power series, Surrogate. The optimisation level for all fiats
+examples is selected with `-O`/`--opt-level` (default `-O3`).
+
 ## Benchmarks
 
 - [x] Square
 - [x] OpenAD (box model, driven cavity, shallow water)
 - [x] SUNDIALS
-- [ ] Fiats
+- [x] Fiats (learn-addition, learn-power-series, learn-saturated-mixing-ratio)
 - [ ] MITgcm

@@ -71,6 +71,19 @@ config.substitutions.append(('%netcdfLibs', '@BENCH_NETCDF_LIBS@'))
 if "@BENCH_NETCDF_LIBS@":
     config.available_features.add('netcdf')
 
+# Fiats checkouts (FIATS_PREFIX: the fiats-enzyme submodule on the
+# enzyme-backprop branch; FIATS_MAIN_PREFIX: the fiats-main submodule on main)
+# and fpm, used by the Fiats benchmarks.
+# %fiatsMain must be registered before %fiats: lit applies substitutions in
+# order, and %fiats would otherwise match the prefix of %fiatsMain.
+config.substitutions.append(('%fiatsMain', '@FIATS_MAIN_PREFIX@'))
+config.substitutions.append(('%fiats', '@FIATS_PREFIX@'))
+config.substitutions.append(('%fpm', '@BENCH_FPM_EXECUTABLE@'))
+if os.path.isdir('@FIATS_PREFIX@') and '@BENCH_FPM_EXECUTABLE@':
+    config.available_features.add('fiats')
+if os.path.isdir('@FIATS_MAIN_PREFIX@'):
+    config.available_features.add('fiats-main')
+
 # Load the LLVM-side Enzyme plugin into opt, using the new pass-manager
 # interface where appropriate. Mirrors the %loadEnzyme substitution in the
 # Enzyme tests' lit.site.cfg.py.in.
@@ -86,6 +99,11 @@ config.substitutions.append(
 config.substitutions.append(('%newLoadEnzyme', newPM))
 config.substitutions.append(
     ('%enzyme', ('-enzyme' if int(config.llvm_ver) < 16 else '-passes="enzyme"')))
+# LLDEnzyme plugin path, for link-time differentiation (the fiats enzyme-lto
+# approach): -flto makes every object bitcode and lld loads the plugin.
+config.substitutions.append(('%lldEnzymePlugin',
+    '@BENCH_ENZYME_BINARY_DIR@/Enzyme/LLDEnzyme-' + config.llvm_ver
+    + config.llvm_shlib_ext))
 
 # FlangEnzyme plugin: lets flang run Enzyme itself instead of piping IR to
 # opt. Mirrors the %loadFlangEnzyme substitution in the Enzyme tests'
