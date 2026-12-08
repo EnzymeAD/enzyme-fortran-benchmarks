@@ -102,6 +102,7 @@ FIATS_PREFIX="${FIATS_PREFIX:-${REPO_ROOT}/fiats-enzyme}"
 FIATS_MAIN="${FIATS_MAIN:-${REPO_ROOT}/fiats-main}"
 # ENZYME_BINARY_DIR="${ENZYME_BINARY_DIR:-${SUPER_REPO}/enzyme/build/flang}"
 ENZYME_BINARY_DIR="${ENZYME_BINARY_DIR:-${SUPER_REPO}/enzyme/build/flang/from_source}"
+export LD="/home/joe/tools/llvm-project/build-flang/bin/ld.lld"
 if [ -z "${FLANG_CFG:-}" ]; then
   FLANG_CFG="$(ls "${ENZYME_BINARY_DIR}/Enzyme/FlangEnzyme-"*.cfg 2>/dev/null | head -n1 || true)"
 fi
