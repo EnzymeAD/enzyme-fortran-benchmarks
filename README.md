@@ -117,8 +117,9 @@ surrogate of the ICAR SB04 cloud-microphysics saturated-mixing-ratio function
 — the `train-cloud-microphysics` proxy of the
 [SEA-ISS-2025 paper notebook](https://ucar-sea.github.io/SEA-ISS-2025-Cloud-microphysics-training/notebooks/paper-notebook.html)
 Differentiation happens at link time:
-`-flto` via `--flag` and `LLDEnzyme` loaded into `ld.lld` via `FPM_LDFLAGS`,
-with the plugin path exposed to lit as `%lldEnzymePlugin` and the checkout
+`-flto` via `--flag` and the Flang Enzyme config file (`FlangEnzyme-<ver>.cfg`)
+passed to flang via `FPM_LDFLAGS=--config=...`, exposed to lit as
+`%flangEnzymeConfig`, with the checkout
 as `%fiats` (`-DFIATS_PREFIX`, default: the in-tree `fiats-enzyme` submodule on
 the `enzyme-backprop` branch), with the in-tree `fiats-main` submodule on `main`
 exposed as `%fiatsMain` (`-DFIATS_MAIN_PREFIX`) for the baseline comparison.
@@ -131,7 +132,7 @@ given by the optional `--table-file`, the same approach as the SUNDIALS
 benchmarks on the `sundials-rework` branch. For the timing comparison,
 `bench.sh` therefore runs each fiats benchmark once in both in-tree submodules —
 `FIATS_PREFIX` (default `./fiats-enzyme`, Enzyme version: `-flto` plus
-`LLDEnzyme`) and `FIATS_MAIN` (default `./fiats-main`, reference: fiats `main`,
+the Flang Enzyme config) and `FIATS_MAIN` (default `./fiats-main`, reference: fiats `main`,
 hand-coded back-propagation; the flags are passed explicitly rather than via
 the `enzyme-lto` profile so the same command works on both branches), passing
 `-r N` as `--repetitions N` and a scratch `--table-file` — then

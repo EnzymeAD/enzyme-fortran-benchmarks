@@ -39,8 +39,10 @@ except KeyError:
 # excludes: A list of directories to exclude from the testsuite. The 'Inputs'
 # subdirectories contain auxiliary inputs for various tests in their parent
 # directories, and 'dependencies' holds the pinned SUNDIALS submodule, which
-# is built by CMake but is not itself a benchmark.
-config.excludes = ['Inputs', 'dependencies']
+# is built by CMake but is not itself a benchmark. 'fiats-enzyme' and
+# 'fiats-main' are the in-tree Fiats checkouts: their .f90 sources are run via
+# fpm from the benchmarks/fiats tests, not as lit tests themselves.
+config.excludes = ['Inputs', 'dependencies', 'fiats-enzyme', 'fiats-main']
 
 config.substitutions.append(('%shlibext', config.llvm_shlib_ext))
 config.substitutions.append(('%llvmver', config.llvm_ver))
