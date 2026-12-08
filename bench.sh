@@ -23,6 +23,8 @@
 # Flang config) and FIATS_MAIN (plain). Timings always come from the Fortran
 # code: each run appends a LaTeX row to a --table-file.
 
+# NOTE: The Fiats benchmarks here make use of the fiats-bench branch of Enzyme
+
 set -e
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
