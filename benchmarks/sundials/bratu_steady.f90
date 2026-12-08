@@ -16,7 +16,7 @@
 ! lower branch, whose closed form is the reference solution.
 
 module bratu_model
-  use, intrinsic :: iso_fortran_env, only: real64
+  use, intrinsic :: iso_fortran_env, only: real64, int64
   implicit none
   private
   public :: dp, residual, jacobian_vector_product_ad, jacobian_vector_product_ref
@@ -75,18 +75,22 @@ contains
 end module bratu_model
 
 module newton_krylov
+  use, intrinsic :: iso_fortran_env, only: int64
   use bratu_model, only: dp, residual
   implicit none
   private
   public :: solve_bratu
 contains
 
-  subroutine solve_bratu(n, dx, lambda, u, converged, newton_steps, krylov_steps, jvp)
+  subroutine solve_bratu(n, dx, lambda, u, converged, newton_steps, krylov_steps, jvp, &
+                          jvp_time_sum, jvp_count)
     integer, intent(in) :: n
     real(dp), intent(in) :: dx, lambda
     real(dp), intent(out) :: u(n)
     logical, intent(out) :: converged
     integer, intent(out) :: newton_steps, krylov_steps
+    real(dp), intent(inout) :: jvp_time_sum
+    integer, intent(inout) :: jvp_count
     interface
       subroutine jvp(n, dx, lambda, u, v, jv)
         import :: dp
@@ -101,7 +105,11 @@ contains
     real(dp) :: f(n), d(n), r(n), p(n), ap(n)
     real(dp) :: norm0, norm, tol, alpha, beta, rr, rr_new
     integer :: i, it
+    integer(int64) :: jvp_start, jvp_end, clock_rate
 
+    call system_clock(count_rate=clock_rate)
+    jvp_time_sum = 0.0_dp
+    jvp_count = 0
     u = sin(pi * ([(real(i, dp), i = 1, n)] / (n + 1)))
     call residual(n, dx, lambda, u, f)
     norm0 = sqrt(dot_product(f, f))
@@ -116,7 +124,11 @@ contains
       p = r
       rr = dot_product(r, r)
       do it = 1, 10 * n
+        call system_clock(jvp_start)
         call jvp(n, dx, lambda, u, p, ap)
+        call system_clock(jvp_end)
+        jvp_time_sum = jvp_time_sum + real(jvp_end - jvp_start, dp) / real(clock_rate, dp)
+        jvp_count = jvp_count + 1
         krylov_steps = krylov_steps + 1
         alpha = rr / dot_product(p, ap)
         d = d + alpha * p
@@ -144,22 +156,27 @@ program bratu_steady
   integer, parameter :: n = 200
   real(dp), parameter :: lambda = 1.0_dp
   real(dp), parameter :: theta = 1.5171646_dp
-  integer :: args, repetition, repetitions, ios
+  integer :: args, repetition, repetitions, ios, row_unit
   integer(int64) :: start_count, end_count, clock_rate
-  integer :: newton_steps(2), krylov_steps(2)
+  integer :: newton_steps(2), krylov_steps(2), jvp_count(2)
   real(dp) :: dx, x(n), f(n), solution_ref(n), u_ad(n), u_ref(n)
-  real(dp) :: primal_acc
+  real(dp) :: primal_acc, jvp_time_sum(2), jvp_ratio_sum
   real(dp), allocatable :: primal_times(:), ref_times(:), ad_times(:)
   logical :: converged(2)
   character(len=32) :: repetitions_arg
+  character(len=512) :: table_file
 
   repetitions = 9
+  table_file = ""
   args = command_argument_count()
-  if (args > 1) error stop "usage: bratu_steady [repetitions]"
-  if (args == 1) then
+  if (args > 2) error stop "usage: bratu_steady [repetitions] [table_file]"
+  if (args >= 1) then
     call get_command_argument(1, repetitions_arg)
     read (repetitions_arg, *, iostat=ios) repetitions
     if (ios /= 0 .or. repetitions < 1) error stop "repetitions must be a positive integer"
+  end if
+  if (args == 2) then
+    call get_command_argument(2, table_file)
   end if
   allocate (primal_times(repetitions), ref_times(repetitions), ad_times(repetitions))
 
@@ -178,11 +195,12 @@ program bratu_steady
     primal_acc = primal_acc + sum(f)
   end do
 
-  ! Time the reference calls
+  ! Time the reference calls; JVP timings are collected in-solve
+  jvp_ratio_sum = 0.0_dp
   do repetition = 1, repetitions
     call system_clock(start_count)
     call solve_bratu(n, dx, lambda, u_ref, converged(1), newton_steps(1), &
-                     krylov_steps(1), jacobian_vector_product_ref)
+                     krylov_steps(1), jacobian_vector_product_ref, jvp_time_sum(1), jvp_count(1))
     call system_clock(end_count)
     ref_times(repetition) = real(end_count - start_count, dp) / real(clock_rate, dp)
   end do
@@ -191,9 +209,10 @@ program bratu_steady
   do repetition = 1, repetitions
     call system_clock(start_count)
     call solve_bratu(n, dx, lambda, u_ad, converged(2), newton_steps(2), &
-                     krylov_steps(2), jacobian_vector_product_ad)
+                     krylov_steps(2), jacobian_vector_product_ad, jvp_time_sum(2), jvp_count(2))
     call system_clock(end_count)
     ad_times(repetition) = real(end_count - start_count, dp) / real(clock_rate, dp)
+    jvp_ratio_sum = jvp_ratio_sum + jvp_time_sum(2) / (jvp_count(2) * primal_times(repetition))
   end do
 
   ! Guard against the optimizer removing the calls
@@ -220,9 +239,17 @@ program bratu_steady
   write(*, "(a40,es11.4)") "average adjoint / primal time ratio: ", sum(ad_times) / sum(primal_times)
   write(*,*)
   write(*,*) "Table row:"
-  write(*,"(a41,2(1x,'&',1x,i6),3(1x,'&',es11.4),1x,'&',f6.2,1x,'\%\\')") "1D Bratu (Jacobian-free)", &
-    krylov_steps, sum(primal_times) / repetitions, sum(ref_times) / repetitions, &
-    sum(ad_times) / repetitions, (sum(ad_times) / sum(ref_times) - 1.0) * 100
+  write(*,"(a28,2(1x,'&',1x,i6),2(1x,'&',es11.4),2(1x,'&',sp,f7.2),1x,'\%\\')") "Bratu (steady)", &
+    krylov_steps, sum(ref_times) / repetitions, &
+    sum(ad_times) / repetitions, (sum(ad_times) / sum(ref_times) - 1.0) * 100, (jvp_ratio_sum / repetitions - 1.0) * 100
+  if (len_trim(table_file) > 0) then
+    open (newunit=row_unit, file=table_file, position="append", status="old", action="write", iostat=ios)
+    if (ios /= 0) error stop "cannot open table file"
+    write (row_unit, "(a28,2(1x,'&',1x,i6),2(1x,'&',es11.4),2(1x,'&',sp,f7.2),1x,'\%\\')") "Bratu (steady)", &
+      krylov_steps, sum(ref_times) / repetitions, &
+      sum(ad_times) / repetitions, (sum(ad_times) / sum(ref_times) - 1.0) * 100, (jvp_ratio_sum / repetitions - 1.0) * 100
+    close (row_unit)
+  end if
 end program bratu_steady
 
 ! CHECK: both setups converged: T
