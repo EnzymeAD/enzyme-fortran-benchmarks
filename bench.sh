@@ -150,7 +150,7 @@ run_fpm() {
   (
     cd "${prefix}"
     if [ "${enzyme}" = 1 ]; then
-      flags+=" -flto"
+      flags+=" -flto --config=${FLANG_CFG}" # also at compile time, for the FIR type annotations
       export FLANG_CFG FPM_LDFLAGS="--config=${FLANG_CFG}"
     fi
     run_bench "${FPM}" run --example "${example}" --compiler flang --flag "${flags}" -- \
