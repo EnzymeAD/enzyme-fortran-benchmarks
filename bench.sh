@@ -10,19 +10,13 @@
 #                         (default: -O3)
 #   -b, --build-dir DIR   CMake build directory (default: ./build)
 #   -c, --cpu N           pin benchmark runs to CPU N (default: 0)
-#   -t, --table           regenerate table1.tex from scratch: run the SUNDIALS
-#                         Jacobian-free benchmarks in table order, each appending
-#                         its row to a scratch file, then write the complete
-#                         table (skeleton plus the measured rows) to table1.tex
-#   -T, --table2          same, for table2.tex, using the assembled-Jacobian
-#                         benchmarks and a "Newton iterations" column
 #   -l, --list            list the discovered benchmarks and exit
 #   -h, --help            show this help
 #
 # Positional arguments filter the benchmarks by name: each is matched as a
 # substring against the benchmark file names (e.g. "bratu" selects all three
 # bratu cases, "square" the square benchmark). With no arguments, every
-# discovered benchmark is run. --table ignores positional filters.
+# discovered benchmark is run. Tables are always generated.
 #
 # Environment:
 #   FIATS_PREFIX      fiats checkout with the Enzyme back-propagation (default:
@@ -83,17 +77,17 @@ REPETITIONS=1
 OPT_LEVEL="-O3"
 BUILD_DIR="${REPO_ROOT}/build"
 LIST_ONLY=0
-TABLE_MODE=0
 FILTERS=()
 
 # The Jacobian-free SUNDIALS benchmarks in the order their rows appear in
-# table1.tex, and the assembled-Jacobian ones for table2.tex.
-TABLE1_BENCHMARKS=(
+# table_sundials_jf.tex, and the assembled-Jacobian ones for
+# table_sundials_assembled.tex.
+SUNDIALS_JF_BENCHMARKS=(
   "sundials/bratu_steady"
   "sundials/bratu_unsteady_matrix_free"
   "sundials/robertson_cvode_matrix_free"
 )
-TABLE2_BENCHMARKS=(
+SUNDIALS_ASSEMBLED_BENCHMARKS=(
   "sundials/bratu_unsteady_assembled"
   "sundials/robertson_cvode_assembled"
 )
@@ -123,7 +117,7 @@ run_bench() {
 }
 
 usage() {
-  sed -n '2,38p' "${BASH_SOURCE[0]}"
+  sed -n '2,50p' "${BASH_SOURCE[0]}"
 }
 
 while [ $# -gt 0 ]; do
@@ -158,14 +152,6 @@ while [ $# -gt 0 ]; do
     ;;
   -c=* | --cpu=*)
     BENCH_CPU="${1#*=}"
-    shift
-    ;;
-  -t | --table)
-    TABLE_MODE=1
-    shift
-    ;;
-  -T | --table2)
-    TABLE_MODE=2
     shift
     ;;
   -l | --list)
@@ -396,49 +382,32 @@ run_benchmark() {
   echo "${bench} (repetitions: ${REPETITIONS})"
   echo
   if [ -n "${row_file}" ]; then
-    (cd "${run_dir}" && run_bench "${binary}" "${REPETITIONS}" "${row_file}")
+    (cd "${run_dir}" && run_bench "${binary}" "${REPETITIONS}" "${row_file}") || return 1
   else
-    (cd "${run_dir}" && run_bench "${binary}" "${REPETITIONS}")
+    (cd "${run_dir}" && run_bench "${binary}" "${REPETITIONS}") || return 1
   fi
   echo
 }
 
-if [ "${TABLE_MODE}" -ne 0 ]; then
-  if [ "${TABLE_MODE}" -eq 1 ]; then
-    output="${REPO_ROOT}/table1.tex"
-    eval "bench_list=(\"\${TABLE1_BENCHMARKS[@]}\")"
-    eval_count="${#TABLE1_BENCHMARKS[@]}"
-    count_col="Krylov iterations"
-    label="tab:bench:sundials-jf"
-    caption="Runtime comparison for a selection of Jacobian-free SUNDIALS examples."
-  else
-    output="${REPO_ROOT}/table2.tex"
-    eval "bench_list=(\"\${TABLE2_BENCHMARKS[@]}\")"
-    eval_count="${#TABLE2_BENCHMARKS[@]}"
-    count_col="Newton iterations"
-    label="tab:bench:sundials-assembled"
-    caption="Runtime comparison for Jacobian assembly in a selection of SUNDIALS examples."
-  fi
-  rows_file="$(mktemp)"
-  trap 'rm -f "${rows_file}"' EXIT
-  : >"${rows_file}"
-  for bench in "${bench_list[@]}"; do
-    run_benchmark "${bench}" "${rows_file}" || exit 1
-  done
-  if [ "$(grep -c . "${rows_file}")" -ne "${eval_count}" ]; then
-    echo "error: expected ${eval_count} table rows, got $(grep -c . "${rows_file}")" >&2
-    exit 1
-  fi
+# Write a SUNDIALS table from the per-benchmark row files in ROW_FILES, in the
+# order of the benchmarks given after the fixed arguments.
+# Usage: write_sundials_table output count_col label caption bench...
+write_sundials_table() {
+  local output="$1" count_col="$2" label="$3" caption="$4"
+  shift 4
+  local b
   {
     cat <<EOF
-\\begin{table*}[ht]
+\\begin{table*}[t]
     \\centering
     \\begin{tabular}{c|cc|cccc}
         & \\multicolumn{2}{c|}{${count_col}} & \\multicolumn{3}{c}{Time (s)} & \\\\
         ODE & Reference & Enzyme & Reference & Enzyme & AD vs reference & AD vs primal\\\\
         \\hline
 EOF
-    cat "${rows_file}"
+    for b in "$@"; do
+      cat "${ROW_FILES[${b}]}"
+    done
     cat <<EOF
     \\end{tabular}
     \\caption{
@@ -452,25 +421,85 @@ EOF
 EOF
   } >"${output}"
   echo "Wrote ${output}"
-  exit 0
-fi
+}
 
+# Write a SUNDIALS table only if every one of its benchmarks produced a row.
+# Usage: maybe_write_sundials_table output count_col label caption bench...
+maybe_write_sundials_table() {
+  local output="$1" count_col="$2" label="$3" caption="$4"
+  shift 4
+  local b
+  for b in "$@"; do
+    if [ -z "${ROW_FILES[${b}]:-}" ]; then
+      echo "note: not writing ${output}: ${b} was not run" >&2
+      return 0
+    fi
+  done
+  write_sundials_table "${output}" "${count_col}" "${label}" "${caption}" "$@"
+}
+
+in_table() {
+  local bench="$1" t
+  for t in "${SUNDIALS_JF_BENCHMARKS[@]}" "${SUNDIALS_ASSEMBLED_BENCHMARKS[@]}"; do
+    [ "${t}" = "${bench}" ] && return 0
+  done
+  return 1
+}
+
+declare -A ROW_FILES=()
+ROW_DIR="$(mktemp -d)"
+trap 'rm -rf "${ROW_DIR}"' EXIT
+
+# Run the table benchmarks first, in table order, each appending its row to
+# its own scratch file; then everything else.
 RUN=0
 FIATS_ROWS=()
+ORDERED=("${SUNDIALS_JF_BENCHMARKS[@]}" "${SUNDIALS_ASSEMBLED_BENCHMARKS[@]}")
 for bench in "${BENCHMARKS[@]}"; do
+  in_table "${bench}" || ORDERED+=("${bench}")
+done
+for bench in "${ORDERED[@]}"; do
   if ! matches_filter "${bench}"; then
     continue
   fi
-  run_benchmark "${bench}" || continue
-  RUN=$((RUN + 1))
+  # A table benchmark that was not discovered (no lit output) is skipped.
+  found=0
+  for b in "${BENCHMARKS[@]}"; do
+    [ "${b}" = "${bench}" ] && found=1
+  done
+  [ "${found}" -eq 1 ] || continue
+  if in_table "${bench}"; then
+    row_file="${ROW_DIR}/${bench//\//_}.row"
+    : >"${row_file}"
+    if run_benchmark "${bench}" "${row_file}"; then
+      if [ "$(grep -c . "${row_file}")" -eq 1 ]; then
+        ROW_FILES["${bench}"]="${row_file}"
+      else
+        echo "error: ${bench}: expected 1 table row, got $(grep -c . "${row_file}")" >&2
+      fi
+      RUN=$((RUN + 1))
+    fi
+  else
+    run_benchmark "${bench}" || continue
+    RUN=$((RUN + 1))
+  fi
 done
+
+maybe_write_sundials_table "${REPO_ROOT}/paper/table_sundials_jf.tex" \
+  "Krylov iterations" "tab:bench:sundials-jf" \
+  "Runtime comparison for a selection of Jacobian-free SUNDIALS examples." \
+  "${SUNDIALS_JF_BENCHMARKS[@]}"
+maybe_write_sundials_table "${REPO_ROOT}/paper/table_sundials_assembled.tex" \
+  "Newton iterations" "tab:bench:sundials-assembled" \
+  "Runtime comparison for Jacobian assembly in a selection of SUNDIALS examples." \
+  "${SUNDIALS_ASSEMBLED_BENCHMARKS[@]}"
 
 if [ ${#FIATS_ROWS[@]} -gt 0 ]; then
   TABLE_FILE="${REPO_ROOT}/paper/table_fiats.tex"
   # Table row order: Addition, Power series, Surrogate.
   FIATS_ORDER=("Addition" "Power series" "Surrogate")
   {
-    echo '\begin{table}[ht]'
+    echo '\begin{table}[t]'
     echo '    \centering'
     echo '    \begin{tabular}{c|cc|c}'
     echo '        Benchmark & Reference (s) & Enzyme (s) & AD vs reference \\'
