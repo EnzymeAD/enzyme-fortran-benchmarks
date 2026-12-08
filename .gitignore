@@ -4,6 +4,7 @@
 build/
 
 # File extensions
+*.json
 *.log
 *.tex
 
