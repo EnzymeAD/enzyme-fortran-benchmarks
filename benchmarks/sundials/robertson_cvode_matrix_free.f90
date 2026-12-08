@@ -285,15 +285,15 @@ program robertson_cvode_matrix_free
   write(*, "(a40,es11.4)") "average adjoint / primal time ratio: ", sum(ad_times) / sum(primal_times)
   write(*,*)
   write(*,*) "Table row:"
-  write(*,"(a28,2(1x,'&',1x,i6),2(1x,'&',es11.4),2(1x,'&',sp,f7.2),1x,'\%\\')") "Robertson (unsteady)", &
+  write(*,"(a28,2(1x,'&',1x,i6),2(1x,'&',es11.4),1x,'&',sp,f7.2,1x,'\%\\')") "Robertson (unsteady)", &
     jvp_evals, sum(ref_times) / repetitions, &
-    sum(ad_times) / repetitions, (sum(ad_times) / sum(ref_times) - 1.0) * 100, (jvp_ratio_sum / repetitions - 1.0) * 100
+    sum(ad_times) / repetitions, (sum(ad_times) / sum(ref_times) - 1.0) * 100
   if (len_trim(table_file) > 0) then
     open (newunit=row_unit, file=table_file, position="append", status="old", action="write", iostat=ios)
     if (ios /= 0) error stop "cannot open table file"
-    write (row_unit, "(a28,2(1x,'&',1x,i6),2(1x,'&',es11.4),2(1x,'&',sp,f7.2),1x,'\%\\')") "Robertson (unsteady)", &
+    write (row_unit, "(a28,2(1x,'&',1x,i6),2(1x,'&',es11.4),1x,'&',sp,f7.2,1x,'\%\\')") "Robertson (unsteady)", &
       jvp_evals, sum(ref_times) / repetitions, &
-      sum(ad_times) / repetitions, (sum(ad_times) / sum(ref_times) - 1.0) * 100, (jvp_ratio_sum / repetitions - 1.0) * 100
+      sum(ad_times) / repetitions, (sum(ad_times) / sum(ref_times) - 1.0) * 100
     close (row_unit)
   end if
 end program robertson_cvode_matrix_free

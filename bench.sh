@@ -226,9 +226,9 @@ write_sundials_table() {
     cat <<EOF
 \\begin{table*}[t]
     \\centering
-    \\begin{tabular}{c|cc|cccc}
-        & \\multicolumn{2}{c|}{${count_col}} & \\multicolumn{3}{c}{Time (s)} & \\\\
-        ODE & Reference & Enzyme & Reference & Enzyme & AD vs reference & AD vs primal\\\\
+    \\begin{tabular}{c|cc|ccc}
+        & \\multicolumn{2}{c|}{${count_col}} & \\multicolumn{3}{c}{Time (s)} \\\\
+        ODE & Reference & Enzyme & Reference & Enzyme & AD vs reference\\\\
         \\hline
 EOF
     for b in "$@"; do cat "${ROW_FILES[${b}]}"; done
@@ -237,7 +237,6 @@ EOF
     \\caption{
         ${caption}
         For the \`Reference' timings, analytical formulae are used for the Jacobians, whereas for the \`Enzyme' timings, Jacobians are computed by forward mode calls using Enzyme.
-        The \`AD vs primal' timings relate to timings for individual primal calls and forward propagations rather than full ODE solves.
         All timings are averaged over ${REPETITIONS} runs and given to five significant figures.
     }
     \\label{${label}}
