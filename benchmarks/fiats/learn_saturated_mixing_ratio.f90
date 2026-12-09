@@ -1,6 +1,6 @@
 ! REQUIRES: fortran, flangenzyme_lld, fiats, fiats-main
-! RUN: cd %fiats && FPM_LDFLAGS="%flangEnzymeConfig" %fpm run --example learn-saturated-mixing-ratio --compiler flang --flag "-O3 -flto%flangEnzymeConfig" -- --output-file %t.enzyme.json --repetitions 3 --epochs 100 | FileCheck %s
-! RUN: cd %fiatsMain && %fpm run --example learn-saturated-mixing-ratio --compiler flang --flag "-O3" -- --output-file %t.reference.json --repetitions 3 --epochs 100 | FileCheck %s
+! RUN: cd %fiats && FPM_LDFLAGS="%flangEnzymeConfig" %fpm run --example learn-saturated-mixing-ratio --compiler flang --flag "-O3 -flto%flangEnzymeConfig" -- --output-file %t.enzyme.json --repetitions 3 --epochs 10000 | FileCheck %s
+! RUN: cd %fiatsMain && %fpm run --example learn-saturated-mixing-ratio --compiler flang --flag "-O3" -- --output-file %t.reference.json --repetitions 3 --epochs 10000 | FileCheck %s
 ! RUN: python3 %S/../../compare_models.py --rtol 1e-3 --atol 1e-4 %t.reference.json %t.enzyme.json
 
 ! Fiats surrogate-training benchmark (example/learn-saturated-mixing-ratio.F90):
