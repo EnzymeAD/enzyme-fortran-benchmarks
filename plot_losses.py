@@ -17,6 +17,7 @@ fig, axes = plt.subplots()
 for label, name in labels.items():
     axes.loglog(times[label], losses[label], label=name)
 axes.grid(True)
+axes.legend()
 axes.set_xlabel(r"CPU time [$\mathrm{s}$]")
 axes.set_ylabel(r"Training loss")
 plt.savefig("paper/fiats_losses.png")
