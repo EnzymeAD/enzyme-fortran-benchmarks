@@ -121,7 +121,7 @@ Differentiation happens at link time:
 passed to flang via `FPM_LDFLAGS=--config=...`, exposed to lit as
 `%flangEnzymeConfig`, with the checkout
 as `%fiats` (`-DFIATS_PREFIX`, default: the in-tree `fiats-enzyme` submodule on
-the `enzyme-backprop` branch), with the in-tree `fiats-main` submodule on `main`
+the `enzyme-backprop-timing` branch), with the in-tree `fiats-main` submodule on `main-timing`
 exposed as `%fiatsMain` (`-DFIATS_MAIN_PREFIX`) for the baseline comparison.
 
 All fiats examples time themselves in-code with `system_clock` and always
