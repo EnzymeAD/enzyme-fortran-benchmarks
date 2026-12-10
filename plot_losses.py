@@ -15,7 +15,7 @@ for label in labels:
 
 fig, axes = plt.subplots()
 for label, name in labels.items():
-    axes.loglog(times[label], losses[label], label=name)
+    axes.semilogy(times[label], losses[label], label=name)
 axes.grid(True)
 axes.legend()
 axes.set_xlabel(r"CPU time [$\mathrm{s}$]")
