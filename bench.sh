@@ -33,7 +33,7 @@ SUPER_REPO="$(dirname "${REPO_ROOT}")"
 # Create a subdirectory for outputs that go in the paper
 mkdir -p "${REPO_ROOT}/paper"
 
-REPETITIONS=1
+REPETITIONS=5
 OPT_LEVEL="-O3"
 BUILD_DIR="${REPO_ROOT}/build"
 LIST_ONLY=0
@@ -163,7 +163,7 @@ run_fpm() {
 }
 
 # Time (seconds) from the "<label> & <time> \\" row in a file.
-row_time() { awk -F'&' '{ gsub(/[ \t\\]/, "", $2); printf "%.4E", $2 }' "$1"; }
+row_time() { awk -F'&' '{ gsub(/[ \t\\]/, "", $2); printf "%.1f", $2 }' "$1"; }
 
 # Run a fiats benchmark in both checkouts and add a comparison row to FIATS_ROWS.
 declare -A FIATS_ROWS=()
@@ -190,7 +190,7 @@ run_fiats() {
   ref="$(row_time "${row_file}")"
   rm -f "${row_file}"
   FIATS_ROWS["${label}"]="${label} & ${ref} & ${enz} & $(awk -v e="${enz}" -v r="${ref}" 'BEGIN { printf "%+.2f \\%%", 100 * (e - r) / r }') \\\\"
-  echo "fiats/${name}: Enzyme ${enz} s, reference ${ref} s (in-code average of ${REPETITIONS} runs)"
+  echo "fiats/${name}: Enzyme ${enz} s, reference ${ref} s (in-code median of ${REPETITIONS} runs)"
 }
 
 # Run one benchmark, optionally appending its table row to a row file.
@@ -230,7 +230,7 @@ write_sundials_table() {
 \\begin{table*}[t]
     \\centering
     \\begin{tabular}{c|cc|ccc}
-        & \\multicolumn{2}{c|}{${count_col}} & \\multicolumn{3}{c}{Time (s)} \\\\
+        & \\multicolumn{2}{c|}{${count_col}} & \\multicolumn{3}{c}{Time (ms)} \\\\
         ODE & Reference & Enzyme & Reference & Enzyme & AD vs reference\\\\
         \\hline
 EOF
@@ -240,7 +240,7 @@ EOF
     \\caption{
         ${caption}
         For the \`Reference' timings, analytical formulae are used for the Jacobians, whereas for the \`Enzyme' timings, Jacobians are computed by forward mode calls using Enzyme.
-        All timings are averaged over ${REPETITIONS} runs and given to five significant figures.
+        All timings are the median of ${REPETITIONS} runs and given in milliseconds to one decimal place.
     }
     \\label{${label}}
 \\end{table*}
@@ -300,7 +300,7 @@ EOF
     \\caption{
         Runtime comparison for the Fiats benchmarks.
         The Reference timings use the hand-coded implementation of back-propagation found in the Fiats repository, while the Enzyme timings drive back-propagation with Enzyme.
-        All timings are averaged over ${REPETITIONS} runs and given to five significant figures.
+        All timings are the median of ${REPETITIONS} runs and given in seconds to one decimal place.
     }
     \\label{tab:bench:fiats}
 \\end{table}

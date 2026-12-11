@@ -1,6 +1,6 @@
 ! REQUIRES: fortran, flangenzyme_lld, fiats, fiats-main
-! RUN: cd %fiats && FPM_LDFLAGS="%flangEnzymeConfig" %fpm run --example learn-saturated-mixing-ratio --compiler flang --flag "-O3 -flto%flangEnzymeConfig" -- --output-file %t.enzyme.json --repetitions 3 --epochs 10000 | FileCheck %s
-! RUN: cd %fiatsMain && %fpm run --example learn-saturated-mixing-ratio --compiler flang --flag "-O3" -- --output-file %t.reference.json --repetitions 3 --epochs 10000 | FileCheck %s
+! RUN: cd %fiats && FPM_LDFLAGS="%flangEnzymeConfig" %fpm run --example learn-saturated-mixing-ratio --compiler flang --flag "-O3 -flto%flangEnzymeConfig" -- --output-file %t.enzyme.json --repetitions 5 --epochs 10000 | FileCheck %s
+! RUN: cd %fiatsMain && %fpm run --example learn-saturated-mixing-ratio --compiler flang --flag "-O3" -- --output-file %t.reference.json --repetitions 5 --epochs 10000 | FileCheck %s
 ! RUN: python3 %S/compare_models.py --rtol 1e-3 --atol 1e-4 %t.reference.json %t.enzyme.json
 
 ! Fiats surrogate-training benchmark (example/learn-saturated-mixing-ratio.F90):
@@ -20,13 +20,13 @@
 ! explicitly instead of via the enzyme-lto profile so the same command works
 ! on both branches. The example times its training in-code (system_clock
 ! around repeated train() calls, like the SUNDIALS benchmarks) and reports
-! average/minimum wall time for --repetitions runs, plus a LaTeX "Table row"
+! median/minimum wall time for --repetitions runs, plus a LaTeX "Table row"
 ! that is also appended to the optional --table-file. Note the example also
 ! writes initial-network.json and cost.plt into the fiats directory.
 
 ! CHECK: Final cost:
-! CHECK: repetitions: 3
-! CHECK: training average wall time (s):
+! CHECK: repetitions: 5
+! CHECK: training median wall time (s):
 ! CHECK: training minimum wall time (s):
 ! CHECK: Table row:
 ! CHECK: Surrogate & {{.*}} \

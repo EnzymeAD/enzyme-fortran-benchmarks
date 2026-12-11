@@ -1,5 +1,5 @@
 ! REQUIRES: fortran
-! RUN: %if flangenzyme %{ %fc -O2 %loadFortran %loadFlangEnzyme %s -o %t2 && %t2 9 | FileCheck %s %}
+! RUN: %if flangenzyme %{ %fc -O2 %loadFortran %loadFlangEnzyme %s -o %t2 && %t2 5 | FileCheck %s %}
 
 ! Timing benchmark for assembling the Jacobian of the time-dependent 1D
 ! Bratu problem
@@ -115,7 +115,7 @@ program bratu_unsteady_assembled_timing
   character(len=32) :: repetitions_arg
   character(len=512) :: table_file
 
-  repetitions = 9
+  repetitions = 5
   table_file = ""
   args = command_argument_count()
   if (args > 2) error stop "usage: bratu_unstead_assembled [repetitions] [table_file]"
@@ -181,37 +181,65 @@ program bratu_unsteady_assembled_timing
 
   write(*, "(a,l1)") "Jacobians agree: ", maxval(abs(jac_ad - jac_ref)) * dx**2 <= 1.0e-12_dp
   write(*, "(a,i0)") "repetitions: ", repetitions
-  write(*, "(a40,es11.4)") "primal average wall time (s): ", sum(primal_times) / repetitions
-  write(*, "(a40,es11.4)") "reference average wall time (s): ", sum(ref_times) / repetitions
-  write(*, "(a40,es11.4)") "adjoint average wall time (s): ", sum(ad_times) / repetitions
-  write(*, "(a40,es11.4)") "primal minimum wall time (s): ", minval(primal_times)
-  write(*, "(a40,es11.4)") "reference minimum wall time (s): ", minval(ref_times)
-  write(*, "(a40,es11.4)") "adjoint minimum wall time (s): ", minval(ad_times)
-  write(*, "(a40,es11.4)") "average adjoint / reference time ratio: ", sum(ad_times) / sum(ref_times)
-  write(*, "(a40,es11.4)") "average adjoint / primal time ratio: ", sum(ad_times) / sum(primal_times)
+  write(*, "(a40,f9.1)") "primal median wall time (ms): ", 1.0d3 * median(primal_times)
+  write(*, "(a40,f9.1)") "reference median wall time (ms): ", 1.0d3 * median(ref_times)
+  write(*, "(a40,f9.1)") "adjoint median wall time (ms): ", 1.0d3 * median(ad_times)
+  write(*, "(a40,f9.1)") "primal minimum wall time (ms): ", 1.0d3 * minval(primal_times)
+  write(*, "(a40,f9.1)") "reference minimum wall time (ms): ", 1.0d3 * minval(ref_times)
+  write(*, "(a40,f9.1)") "adjoint minimum wall time (ms): ", 1.0d3 * minval(ad_times)
+  write(*, "(a40,es11.4)") "median adjoint / reference time ratio: ", median(ad_times) / median(ref_times)
+  write(*, "(a40,es11.4)") "median adjoint / primal time ratio: ", median(ad_times) / median(primal_times)
   write(*,*)
   write(*,*) "Table row:"
-  write(*,"(a28,2(1x,'&',1x,i6),2(1x,'&',es11.4),1x,'&',sp,f7.2,1x,'\%\\')") "Bratu assembly", &
-    3 * n, 3 * n, sum(ref_times) / repetitions, &
-    sum(ad_times) / repetitions, (sum(ad_times) / sum(ref_times) - 1.0) * 100
+  write(*,"(a28,2(1x,'&',1x,i6),2(1x,'&',f9.1),1x,'&',sp,f7.2,1x,'\%\\')") "Bratu assembly", &
+    3 * n, 3 * n, 1.0d3 * median(ref_times), &
+     1.0d3 * median(ad_times), (median(ad_times) / median(ref_times) - 1.0) * 100
   if (len_trim(table_file) > 0) then
     open (newunit=row_unit, file=table_file, position="append", status="old", action="write", iostat=ios)
     if (ios /= 0) error stop "cannot open table file"
-    write (row_unit, "(a28,2(1x,'&',1x,i6),2(1x,'&',es11.4),1x,'&',sp,f7.2,1x,'\%\\')") "Bratu assembly", &
-      3 * n, 3 * n, sum(ref_times) / repetitions, &
-      sum(ad_times) / repetitions, (sum(ad_times) / sum(ref_times) - 1.0) * 100
+    write (row_unit, "(a28,2(1x,'&',1x,i6),2(1x,'&',f9.1),1x,'&',sp,f7.2,1x,'\%\\')") "Bratu assembly", &
+      3 * n, 3 * n, 1.0d3 * median(ref_times), &
+      1.0d3 * median(ad_times), (median(ad_times) / median(ref_times) - 1.0) * 100
     close (row_unit)
   end if
+
+contains
+
+  ! Median of a set of timings
+  pure function median(x) result(m)
+    real(kind(1.0d0)), intent(in) :: x(:)
+    real(kind(1.0d0)) :: m
+    real(kind(1.0d0)) :: sorted(size(x)), key
+    integer :: i, j, n
+
+    n = size(x)
+    sorted = x
+    do i = 2, n
+      key = sorted(i)
+      j = i - 1
+      do while (j >= 1)
+        if (sorted(j) <= key) exit
+        sorted(j + 1) = sorted(j)
+        j = j - 1
+      end do
+      sorted(j + 1) = key
+    end do
+    if (mod(n, 2) == 1) then
+      m = sorted((n + 1) / 2)
+    else
+      m = 0.5d0 * (sorted(n / 2) + sorted(n / 2 + 1))
+    end if
+  end function median
 
 end program bratu_unsteady_assembled_timing
 
 ! CHECK: Jacobians agree: T
-! CHECK: repetitions: 9
-! CHECK: primal average wall time (s):
-! CHECK: reference average wall time (s):
-! CHECK: adjoint average wall time (s):
-! CHECK: primal minimum wall time (s):
-! CHECK: reference minimum wall time (s):
-! CHECK: adjoint minimum wall time (s):
-! CHECK: average adjoint / reference time ratio:
-! CHECK: average adjoint / primal time ratio:
+! CHECK: repetitions: 5
+! CHECK: primal median wall time (ms):
+! CHECK: reference median wall time (ms):
+! CHECK: adjoint median wall time (ms):
+! CHECK: primal minimum wall time (ms):
+! CHECK: reference minimum wall time (ms):
+! CHECK: adjoint minimum wall time (ms):
+! CHECK: median adjoint / reference time ratio:
+! CHECK: median adjoint / primal time ratio:
