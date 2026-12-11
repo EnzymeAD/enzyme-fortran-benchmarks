@@ -75,6 +75,10 @@ else()
       -DBUILD_STATIC_LIBS=OFF
       -DBUILD_ARKODE=OFF -DBUILD_CVODES=OFF -DBUILD_IDA=OFF -DBUILD_IDAS=OFF
       -DBUILD_KINSOL=OFF
+      -DSUNDIALS_ENABLE_ADDRESS_SANITIZER=OFF
+      -DSUNDIALS_ENABLE_MEMORY_SANITIZER=OFF
+      -DSUNDIALS_ENABLE_LEAK_SANITIZER=OFF
+      -DSUNDIALS_ENABLE_UNDEFINED_BEHAVIOR_SANITIZER=OFF
       -DEXAMPLES_ENABLE_C=OFF -DEXAMPLES_ENABLE_CXX=OFF
       -DEXAMPLES_ENABLE_F2003=OFF -DEXAMPLES_INSTALL=OFF
       -DBUILD_TESTING=OFF
@@ -139,6 +143,28 @@ set(BENCH_NETCDF_LIBS "")
 if(BENCH_NETCDF_INCLUDE_DIR AND BENCH_NETCDFF_LIBRARY AND BENCH_NETCDF_LIBRARY)
   set(BENCH_NETCDF_INCLUDE "-I${BENCH_NETCDF_INCLUDE_DIR}")
   set(BENCH_NETCDF_LIBS "${BENCH_NETCDFF_LIBRARY} ${BENCH_NETCDF_LIBRARY}")
+endif()
+
+# The Fiats benchmarks run fpm examples inside the fiats submodules checked
+# out in-tree: fiats-enzyme (the enzyme-backprop branch, differentiation via
+# Enzyme) exposed to lit as %fiats, and fiats-main (the main branch,
+# hand-coded back-propagation) exposed as %fiatsMain for the baseline
+# comparison. Point FIATS_PREFIX/FIATS_MAIN_PREFIX at other fiats checkouts
+# to override them.
+set(FIATS_PREFIX "${CMAKE_CURRENT_SOURCE_DIR}/fiats-enzyme" CACHE PATH
+    "Path to the fiats checkout with Enzyme back-propagation the Fiats benchmarks run in (default: the fiats-enzyme submodule)")
+set(FIATS_MAIN_PREFIX "${CMAKE_CURRENT_SOURCE_DIR}/fiats-main" CACHE PATH
+    "Path to the fiats main checkout used as the baseline comparison (default: the fiats-main submodule)")
+foreach(fiats_dir FIATS_PREFIX FIATS_MAIN_PREFIX)
+  if(NOT EXISTS "${${fiats_dir}}/fpm.toml")
+    message(FATAL_ERROR
+      "Fiats source not found at ${${fiats_dir}}; "
+      "init the ${fiats_dir} submodule or point ${fiats_dir} at a fiats checkout")
+  endif()
+endforeach()
+find_program(BENCH_FPM_EXECUTABLE NAMES fpm)
+if(NOT BENCH_FPM_EXECUTABLE)
+  message(WARNING "fpm not found on PATH; the Fiats benchmarks will fail")
 endif()
 
 # These variables are referenced by lit.site.cfg.py.in.

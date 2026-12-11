@@ -1,106 +1,85 @@
 #!/bin/bash
-# Run the Enzyme Fortran benchmarks directly from their lit Output directories.
+# Run the Enzyme Fortran benchmarks and generate their LaTeX tables.
 #
 # Usage: bench.sh [options] [benchmark ...]
 #
 # Options:
-#   -r, --repetitions N   repetition count passed to each benchmark (default: 9)
+#   -r, --repetitions N   repetitions passed to each benchmark's in-code timer
+#   -O, --opt-level OPT   optimisation level for the fiats examples (default: -O3)
 #   -b, --build-dir DIR   CMake build directory (default: ./build)
-#   -c, --cpu N           pin benchmark runs to CPU N (default: 0)
-#   -t, --table           regenerate table1.tex from scratch: run the SUNDIALS
-#                         Jacobian-free benchmarks in table order, each appending
-#                         its row to a scratch file, then write the complete
-#                         table (skeleton plus the measured rows) to table1.tex
-#   -T, --table2          same, for table2.tex, using the assembled-Jacobian
-#                         benchmarks and a "Newton iterations" column
+#   -c, --cpu LIST        pin benchmark runs with taskset (default: BENCH_TASKSET)
 #   -l, --list            list the discovered benchmarks and exit
 #   -h, --help            show this help
 #
-# Positional arguments filter the benchmarks by name: each is matched as a
-# substring against the benchmark file names (e.g. "bratu" selects all three
-# bratu cases, "square" the square benchmark). With no arguments, every
-# discovered benchmark is run. --table ignores positional filters.
+# Positional arguments select benchmarks by substring match (e.g. "bratu").
+# Tables are always generated.
+#
+# Environment: FIATS_PREFIX (Enzyme fiats checkout, default ./fiats-enzyme),
+# FIATS_MAIN (reference checkout, default ./fiats-main), ENZYME_BINARY_DIR
+# (default ../enzyme/build/flang/from_source), FLANG_CFG, FPM, BENCH_TASKSET.
+#
+# SUNDIALS and other lit benchmarks run from their lit Output directories. The
+# fiats benchmarks are fpm examples run in FIATS_PREFIX (-flto with the Enzyme
+# Flang config) and FIATS_MAIN (plain). Timings always come from the Fortran
+# code: each run appends a LaTeX row to a --table-file.
+
+# NOTE: The Fiats benchmarks here make use of the fiats-bench branch of Enzyme
 
 set -e
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="${SCRIPT_DIR}"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SUPER_REPO="$(dirname "${REPO_ROOT}")"
 
-# Good benchmarking practice: disable Address Space Layout randomization
-# (ASLR) for the benchmark runs via setarch -R, pin the process to a single
-# CPU via taskset so the scheduler cannot migrate it between cores (with
-# differing caches/frequency states) mid-run, and make the dynamic linker
-# resolve all symbols eagerly (LD_BIND_NOW=1) instead of lazily on first
-# call, so no lazy binding noise lands inside timed regions. ASL/ASLR is a
-# machine-wide setting (kernel.randomize_va_space); setarch changes it for
-# the child process only. The CPU can be selected with --cpu N.
-unset ASL ASLR 2>/dev/null || true
-export LD_BIND_NOW=1
-BENCH_CPU=0
-run_bench() {
-  if command -v setarch >/dev/null 2>&1; then
-    setarch -R taskset -c "${BENCH_CPU}" "$@"
-  elif command -v taskset >/dev/null 2>&1; then
-    taskset -c "${BENCH_CPU}" "$@"
-  else
-    "$@"
-  fi
-}
+# Create a subdirectory for outputs that go in the paper
+mkdir -p "${REPO_ROOT}/paper"
 
-REPETITIONS=9
+REPETITIONS=1
+OPT_LEVEL="-O3"
 BUILD_DIR="${REPO_ROOT}/build"
 LIST_ONLY=0
-TABLE_MODE=0
 FILTERS=()
+BENCH_TASKSET="${BENCH_TASKSET:-}"
+FPM="${FPM:-fpm}"
+FIATS_PREFIX="${FIATS_PREFIX:-${REPO_ROOT}/fiats-enzyme}"
+FIATS_MAIN="${FIATS_MAIN:-${REPO_ROOT}/fiats-main}"
+ENZYME_BINARY_DIR="${ENZYME_BINARY_DIR:-${SUPER_REPO}/enzyme/build/flang/from_source}"
+export LD="/home/joe/tools/llvm-project/build-flang/bin/ld.lld"
+FLANG_CFG="${FLANG_CFG:-$(ls "${ENZYME_BINARY_DIR}/Enzyme/FlangEnzyme-"*.cfg 2>/dev/null | head -n1 || true)}"
 
-# The Jacobian-free SUNDIALS benchmarks in the order their rows appear in
-# table1.tex, and the assembled-Jacobian ones for table2.tex.
-TABLE1_BENCHMARKS=(
-  "sundials/bratu_steady"
-  "sundials/bratu_unsteady_matrix_free"
-  "sundials/robertson_cvode_matrix_free"
-)
-TABLE2_BENCHMARKS=(
-  "sundials/bratu_unsteady_assembled"
-  "sundials/robertson_cvode_assembled"
+# Benchmarks in the order of their table rows.
+TABLE_SUNDIALS_JF=(sundials/bratu_steady sundials/bratu_unsteady_matrix_free sundials/robertson_cvode_matrix_free)
+TABLE_SUNDIALS_ASSEMBLED=(sundials/bratu_unsteady_assembled sundials/robertson_cvode_assembled)
+# Fiats benchmark name -> "example|table label", in table row order.
+FIATS_ORDER=(learn_addition learn_power_series learn_saturated_mixing_ratio)
+declare -A FIATS_INFO=(
+  [learn_addition]="learn-addition|Addition"
+  [learn_power_series]="learn-power-series|Power series"
+  [learn_saturated_mixing_ratio]="learn-saturated-mixing-ratio|Surrogate"
 )
 
-usage() {
-  sed -n '2,23p' "${BASH_SOURCE[0]}"
-}
+usage() { sed -n '2,/^$/p' "${BASH_SOURCE[0]}" | sed '$d'; }
 
 while [ $# -gt 0 ]; do
+  case "$1" in -?=* | --*=*) set -- "${1%%=*}" "${1#*=}" "${@:2}" ;; esac # split --opt=value
   case "$1" in
   -r | --repetitions)
-    REPETITIONS="${2:?--repetitions requires a value}"
+    REPETITIONS="${2:?$1 requires a value}"
     shift 2
     ;;
-  -r=* | --repetitions=*)
-    REPETITIONS="${1#*=}"
-    shift
+  -O | --opt-level)
+    OPT_LEVEL="${2:?$1 requires a value}"
+    shift 2
     ;;
   -b | --build-dir)
-    BUILD_DIR="${2:?--build-dir requires a value}"
+    BUILD_DIR="${2:?$1 requires a value}"
     shift 2
-    ;;
-  -b=* | --build-dir=*)
-    BUILD_DIR="${1#*=}"
-    shift
     ;;
   -c | --cpu)
-    BENCH_CPU="${2:?--cpu requires a value}"
+    BENCH_TASKSET="${2:?$1 requires a value}"
     shift 2
     ;;
-  -c=* | --cpu=*)
-    BENCH_CPU="${1#*=}"
-    shift
-    ;;
-  -t | --table)
-    TABLE_MODE=1
-    shift
-    ;;
-  -T | --table2)
-    TABLE_MODE=2
+  -l | --list)
+    LIST_ONLY=1
     shift
     ;;
   -h | --help)
@@ -109,10 +88,8 @@ while [ $# -gt 0 ]; do
     ;;
   --)
     shift
-    while [ $# -gt 0 ]; do
-      FILTERS+=("$1")
-      shift
-    done
+    FILTERS+=("$@")
+    break
     ;;
   -*)
     echo "unknown option: $1" >&2
@@ -126,123 +103,143 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-# The lit exec root mirrors the source layout: each benchmark file
-# benchmarks/<group>/<name>.f90 gets its compiled binaries under
-# ${BUILD_DIR}/benchmarks/benchmarks/<group>/Output/<name>.f90.tmp2.
+# Benchmarking setup: disable address space layout randomization (ASLR) for
+# the child process via setarch -R (the machine-wide kernel.randomize_va_space
+# setting is untouched), resolve all dynamic symbols eagerly (LD_BIND_NOW=1) so
+# no lazy-binding noise lands in timed regions, and optionally pin to a CPU
+# list with taskset so the scheduler cannot migrate the process between cores.
+unset ASL ASLR 2>/dev/null || true
+export LD_BIND_NOW=1
+run_bench() {
+  local -a prefix=()
+  command -v setarch >/dev/null 2>&1 && prefix+=(setarch -R)
+  [ -n "${BENCH_TASKSET}" ] && command -v taskset >/dev/null 2>&1 && prefix+=(taskset -c "${BENCH_TASKSET}")
+  "${prefix[@]}" "$@"
+}
+
+# Lit exec root: ${BUILD_DIR}/benchmarks/benchmarks/<group>/Output/<name>.f90.tmp2
 EXEC_ROOT="${BUILD_DIR}/benchmarks/benchmarks"
 if [ ! -d "${EXEC_ROOT}" ]; then
-  echo "No benchmark outputs under ${EXEC_ROOT}." >&2
-  echo "Run the lit suite first, e.g. ./test.sh (or cmake --build ${BUILD_DIR} --target bench-enzyme-fortran)." >&2
+  echo "No benchmark outputs under ${EXEC_ROOT}; run the lit suite first (./test.sh)." >&2
   exit 1
 fi
 
-# Discover benchmarks as "<group>/<name>" pairs from the lit Output dirs.
+# Discover "<group>/<name>" benchmarks from the lit Output dirs, plus the fiats
+# examples from the source tree (found even if their lit test was skipped).
 BENCHMARKS=()
 while IFS= read -r script; do
-  name="$(basename "${script}" .f90.script)"
-  group="$(basename "$(dirname "$(dirname "${script}")")")"
-  BENCHMARKS+=("${group}/${name}")
+  BENCHMARKS+=("$(basename "$(dirname "$(dirname "${script}")")")/$(basename "${script}" .f90.script)")
 done < <(find "${EXEC_ROOT}" -name '*.f90.script' | sort)
+for name in "${FIATS_ORDER[@]}"; do
+  [[ " ${BENCHMARKS[*]} " == *" fiats/${name} "* ]] || BENCHMARKS+=("fiats/${name}")
+done
 
-if [ ${#BENCHMARKS[@]} -eq 0 ]; then
-  echo "No benchmarks discovered under ${EXEC_ROOT}." >&2
-  exit 1
-fi
-
-matches_filter() {
-  local bench="$1"
-  if [ ${#FILTERS[@]} -eq 0 ]; then
-    return 0
-  fi
-  local filter
-  for filter in "${FILTERS[@]}"; do
-    case "${bench}" in
-    *"${filter}"*) return 0 ;;
-    esac
-  done
+selected() {
+  [ ${#FILTERS[@]} -eq 0 ] && return 0
+  local f
+  for f in "${FILTERS[@]}"; do [[ "$1" == *"${f}"* ]] && return 0; done
   return 1
 }
 
 if [ "${LIST_ONLY}" -eq 1 ]; then
-  for bench in "${BENCHMARKS[@]}"; do
-    if matches_filter "${bench}"; then
-      echo "${bench}"
-    fi
-  done
+  for b in "${BENCHMARKS[@]}"; do selected "${b}" && echo "${b}"; done
   exit 0
 fi
 
+# Run one fiats example in a checkout (enzyme=1: -flto with the Enzyme Flang
+# config; 0: plain reference), appending its LaTeX row to the row file.
+run_fpm() {
+  local prefix="$1" example="$2" enzyme="$3" row_file="$4" flags="${OPT_LEVEL}"
+  (
+    cd "${prefix}"
+    if [ "${enzyme}" = 1 ]; then
+      flags+=" -flto --config=${FLANG_CFG}" # also at compile time, for the FIR type annotations
+      export FLANG_CFG FPM_LDFLAGS="--config=${FLANG_CFG}"
+    fi
+    run_bench "${FPM}" run --example "${example}" --compiler flang --flag "${flags}" -- \
+      --output-file "$(mktemp -u /tmp/fiats-bench-XXXXXX).json" \
+      --repetitions "${REPETITIONS}" --table-file "${row_file}"
+  )
+}
+
+# Time (seconds) from the "<label> & <time> \\" row in a file.
+row_time() { awk -F'&' '{ gsub(/[ \t\\]/, "", $2); printf "%.4E", $2 }' "$1"; }
+
+# Run a fiats benchmark in both checkouts and add a comparison row to FIATS_ROWS.
+declare -A FIATS_ROWS=()
+run_fiats() {
+  local name="$1" example label enz ref row_file
+  IFS='|' read -r example label <<<"${FIATS_INFO[${name}]:?no fiats runner for ${name}}"
+  if [ -z "${FLANG_CFG}" ]; then
+    echo "skipping fiats/${name}: no FlangEnzyme config under ${ENZYME_BINARY_DIR}" >&2
+    return 1
+  fi
+  row_file="$(mktemp /tmp/fiats-rows-XXXXXX)"
+  run_fpm "${FIATS_PREFIX}" "${example}" 1 "${row_file}" || {
+    rm -f "${row_file}"
+    echo "fiats/${name}: Enzyme run failed" >&2
+    return 1
+  }
+  enz="$(row_time "${row_file}")"
+  : >"${row_file}"
+  run_fpm "${FIATS_MAIN}" "${example}" 0 "${row_file}" || {
+    rm -f "${row_file}"
+    echo "fiats/${name}: reference run failed" >&2
+    return 1
+  }
+  ref="$(row_time "${row_file}")"
+  rm -f "${row_file}"
+  FIATS_ROWS["${label}"]="${label} & ${ref} & ${enz} & $(awk -v e="${enz}" -v r="${ref}" 'BEGIN { printf "%+.2f \\%%", 100 * (e - r) / r }') \\\\"
+  echo "fiats/${name}: Enzyme ${enz} s, reference ${ref} s (in-code average of ${REPETITIONS} runs)"
+}
+
+# Run one benchmark, optionally appending its table row to a row file.
 run_benchmark() {
-  # Runs one benchmark, optionally passing a table-row scratch file as the
-  # second argument so the program appends its table row to it.
-  local bench="$1" row_file="${2:-}"
-  local group name output_dir binary run_dir
-  group="${bench%%/*}"
-  name="${bench#*/}"
-  output_dir="${EXEC_ROOT}/${group}/Output"
-  binary="${output_dir}/${name}.f90.tmp2"
+  local bench="$1" row_file="${2:-}" group="${1%%/*}" name="${1#*/}"
+  [ "${group}" = fiats ] && {
+    run_fiats "${name}"
+    return
+  }
+  local dir="${EXEC_ROOT}/${group}/Output" binary run_dir
+  binary="${dir}/${name}.f90.tmp2"
   if [ ! -x "${binary}" ]; then
     echo "error: ${bench}: ${binary} not found (was that RUN line executed?)" >&2
     return 1
   fi
-  # A benchmark that reads input files runs in the directory its RUN lines
-  # prepared, ${name}.f90.tmp.run.
-  run_dir="${output_dir}/${name}.f90.tmp.run"
-  if [ ! -d "${run_dir}" ]; then
-    run_dir="${PWD}"
-  fi
-  echo "${bench} (repetitions: ${REPETITIONS})"
-  echo
-  if [ -n "${row_file}" ]; then
-    (cd "${run_dir}" && run_bench "${binary}" "${REPETITIONS}" "${row_file}")
-  else
-    (cd "${run_dir}" && run_bench "${binary}" "${REPETITIONS}")
-  fi
+  # Benchmarks that read input files run in the directory their RUN lines prepared.
+  run_dir="${dir}/${name}.f90.tmp.run"
+  [ -d "${run_dir}" ] || run_dir="${PWD}"
+  echo -e "${bench} (repetitions: ${REPETITIONS})\n"
+  (cd "${run_dir}" && run_bench "${binary}" "${REPETITIONS}" ${row_file:+"${row_file}"})
   echo
 }
 
-if [ "${TABLE_MODE}" -ne 0 ]; then
-  if [ "${TABLE_MODE}" -eq 1 ]; then
-    output="${REPO_ROOT}/table1.tex"
-    eval "bench_list=(\"\${TABLE1_BENCHMARKS[@]}\")"
-    eval_count="${#TABLE1_BENCHMARKS[@]}"
-    count_col="Krylov iterations"
-    label="tab:bench:sundials-jf"
-    caption="Runtime comparison for a selection of Jacobian-free SUNDIALS examples."
-  else
-    output="${REPO_ROOT}/table2.tex"
-    eval "bench_list=(\"\${TABLE2_BENCHMARKS[@]}\")"
-    eval_count="${#TABLE2_BENCHMARKS[@]}"
-    count_col="Newton iterations"
-    label="tab:bench:sundials-assembled"
-    caption="Runtime comparison for Jacobian assembly in a selection of SUNDIALS examples."
-  fi
-  rows_file="$(mktemp)"
-  trap 'rm -f "${rows_file}"' EXIT
-  : >"${rows_file}"
-  for bench in "${bench_list[@]}"; do
-    run_benchmark "${bench}" "${rows_file}" || exit 1
+# SUNDIALS table, written only if every benchmark in it produced a row.
+declare -A ROW_FILES=()
+write_sundials_table() {
+  local output="$1" count_col="$2" label="$3" caption="$4" b
+  shift 4
+  for b in "$@"; do
+    [ -n "${ROW_FILES[${b}]:-}" ] || {
+      echo "note: not writing ${output}: ${b} was not run" >&2
+      return 0
+    }
   done
-  if [ "$(grep -c . "${rows_file}")" -ne "${eval_count}" ]; then
-    echo "error: expected ${eval_count} table rows, got $(grep -c . "${rows_file}")" >&2
-    exit 1
-  fi
   {
     cat <<EOF
-\\begin{table*}[ht]
+\\begin{table*}[t]
     \\centering
-    \\begin{tabular}{c|cc|cccc}
-        & \\multicolumn{2}{c|}{${count_col}} & \\multicolumn{3}{c}{Time (s)} & \\\\
-        ODE & Reference & Enzyme & Reference & Enzyme & AD vs reference & AD vs primal\\\\
+    \\begin{tabular}{c|cc|ccc}
+        & \\multicolumn{2}{c|}{${count_col}} & \\multicolumn{3}{c}{Time (s)} \\\\
+        ODE & Reference & Enzyme & Reference & Enzyme & AD vs reference\\\\
         \\hline
 EOF
-    cat "${rows_file}"
+    for b in "$@"; do cat "${ROW_FILES[${b}]}"; done
     cat <<EOF
     \\end{tabular}
     \\caption{
         ${caption}
         For the \`Reference' timings, analytical formulae are used for the Jacobians, whereas for the \`Enzyme' timings, Jacobians are computed by forward mode calls using Enzyme.
-        The \`AD vs primal' timings relate to timings for individual primal calls and forward propagations rather than full ODE solves.
         All timings are averaged over ${REPETITIONS} runs and given to five significant figures.
     }
     \\label{${label}}
@@ -250,22 +247,70 @@ EOF
 EOF
   } >"${output}"
   echo "Wrote ${output}"
-  exit 0
-fi
+}
 
+ROW_DIR="$(mktemp -d)"
+trap 'rm -rf "${ROW_DIR}"' EXIT
+
+# Table benchmarks run first, in table order, each writing its row to its own
+# scratch file; then everything else.
 RUN=0
-for bench in "${BENCHMARKS[@]}"; do
-  if ! matches_filter "${bench}"; then
-    continue
+ORDERED=("${TABLE_SUNDIALS_JF[@]}" "${TABLE_SUNDIALS_ASSEMBLED[@]}")
+for b in "${BENCHMARKS[@]}"; do
+  [[ " ${ORDERED[*]} " == *" ${b} "* ]] || ORDERED+=("${b}")
+done
+for bench in "${ORDERED[@]}"; do
+  selected "${bench}" && [[ " ${BENCHMARKS[*]} " == *" ${bench} "* ]] || continue
+  if [[ " ${TABLE_SUNDIALS_JF[*]} ${TABLE_SUNDIALS_ASSEMBLED[*]} " == *" ${bench} "* ]]; then
+    row_file="${ROW_DIR}/${bench//\//_}.row"
+    : >"${row_file}"
+    run_benchmark "${bench}" "${row_file}" || continue
+    if [ "$(grep -c . "${row_file}")" -eq 1 ]; then
+      ROW_FILES["${bench}"]="${row_file}"
+    else
+      echo "error: ${bench}: expected 1 table row, got $(grep -c . "${row_file}")" >&2
+    fi
+  else
+    run_benchmark "${bench}" || continue
   fi
-  run_benchmark "${bench}" || continue
   RUN=$((RUN + 1))
 done
 
+write_sundials_table "${REPO_ROOT}/paper/table_sundials_jf.tex" "Krylov iterations" "tab:bench:sundials-jf" \
+  "Runtime comparison for a selection of Jacobian-free SUNDIALS examples." "${TABLE_SUNDIALS_JF[@]}"
+write_sundials_table "${REPO_ROOT}/paper/table_sundials_assembled.tex" "Newton iterations" "tab:bench:sundials-assembled" \
+  "Runtime comparison for Jacobian assembly in a selection of SUNDIALS examples." "${TABLE_SUNDIALS_ASSEMBLED[@]}"
+
+if [ ${#FIATS_ROWS[@]} -gt 0 ]; then
+  TABLE_FILE="${REPO_ROOT}/paper/table_fiats.tex"
+  {
+    cat <<'EOF'
+\begin{table}[t]
+    \centering
+    \begin{tabular}{c|cc|c}
+        Benchmark & Reference (s) & Enzyme (s) & AD vs reference \\
+        \hline
+EOF
+    for name in "${FIATS_ORDER[@]}"; do
+      label="${FIATS_INFO[${name}]#*|}"
+      [ -n "${FIATS_ROWS[${label}]:-}" ] && echo "        ${FIATS_ROWS[${label}]}"
+    done
+    cat <<EOF
+    \\end{tabular}
+    \\caption{
+        Runtime comparison for the Fiats benchmarks.
+        The Reference timings use the hand-coded implementation of back-propagation found in the Fiats repository, while the Enzyme timings drive back-propagation with Enzyme.
+        All timings are averaged over ${REPETITIONS} runs and given to five significant figures.
+    }
+    \\label{tab:bench:fiats}
+\\end{table}
+EOF
+  } >"${TABLE_FILE}"
+  echo -e "\nFiats timing table written to ${TABLE_FILE}"
+fi
+
 if [ "${RUN}" -eq 0 ]; then
-  echo "No benchmarks matched. Available benchmarks:" >&2
-  for bench in "${BENCHMARKS[@]}"; do
-    echo "  ${bench}" >&2
-  done
+  echo "No benchmarks ran. Available benchmarks:" >&2
+  printf '  %s\n' "${BENCHMARKS[@]}" >&2
   exit 1
 fi
