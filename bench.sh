@@ -30,6 +30,9 @@ set -e
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SUPER_REPO="$(dirname "${REPO_ROOT}")"
 
+# Create a subdirectory for outputs that go in the paper
+mkdir -p "${REPO_ROOT}/paper"
+
 REPETITIONS=1
 OPT_LEVEL="-O3"
 BUILD_DIR="${REPO_ROOT}/build"
