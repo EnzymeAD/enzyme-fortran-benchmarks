@@ -153,4 +153,13 @@ examples is selected with `-O`/`--opt-level` (default `-O3`).
 - [x] OpenAD (box model, driven cavity, shallow water)
 - [x] SUNDIALS
 - [x] Fiats (learn-addition, learn-power-series, learn-saturated-mixing-ratio)
-- [ ] MITgcm
+- [x] MITgcm (Enzyme, Tapenade and TAF adjoints; see below)
+
+### MITgcm benchmarks
+
+The directory `mitgcm/` holds the harness behind the MITgcm numbers of the
+paper: adjoints of MITgcm verification experiments built with Enzyme,
+Tapenade and TAF from [EnzymeAD/MITgcm](https://github.com/EnzymeAD/MITgcm)
+(tag `2026-12-11`), gradient checks, and timed runs on a Slurm cluster. It
+has its own toolchain pins and scripts and is not part of the lit suite; see
+[`mitgcm/README.md`](mitgcm/README.md).

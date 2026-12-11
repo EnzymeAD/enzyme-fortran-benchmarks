@@ -1,0 +1,22 @@
+#!/bin/bash
+# Shim that times the AD source-transformation tool it is named after
+# (tapenade, staf) and appends "TOOL SECONDS" to $AD_TOOL_TIMES.
+# bench/build.py puts this directory first in PATH.
+
+name=$(basename "$0")
+self=$(cd "$(dirname "$0")" && pwd)
+real=
+IFS=: read -ra dirs <<< "$PATH"
+for d in "${dirs[@]}"; do
+  if test "$d" != "$self" -a -x "$d/$name"; then real=$d/$name; break; fi
+done
+if test -z "$real"; then echo "$name: not found in PATH" >&2; exit 127; fi
+
+start=$(date +%s%N)
+"$real" "$@"
+status=$?
+end=$(date +%s%N)
+if test -n "$AD_TOOL_TIMES"; then
+  echo "$name $(awk -v ns=$((end - start)) 'BEGIN { printf "%.3f", ns / 1e9 }')" >> "$AD_TOOL_TIMES"
+fi
+exit $status
