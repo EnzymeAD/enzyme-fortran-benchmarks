@@ -1,5 +1,5 @@
 ! REQUIRES: fortran, flangenzyme_lld, fiats, fiats-main
-! RUN: cd %fiats && FPM_LDFLAGS="%flangEnzymeConfig" %fpm run --example learn-power-series --compiler flang --flag "-O3 -flto%flangEnzymeConfig" -- --output-file %t.enzyme.json --repetitions 5 --epochs 10000 | FileCheck %s
+! RUN: cd %fiats && FPM_LDFLAGS="%flangEnzymeConfig -flto=thin" %fpm run --example learn-power-series --compiler flang --flag "-O3 -flto=thin%flangEnzymeConfig" -- --output-file %t.enzyme.json --repetitions 5 --epochs 10000 | FileCheck %s
 ! RUN: cd %fiatsMain && %fpm run --example learn-power-series --compiler flang --flag "-O3" -- --output-file %t.reference.json --repetitions 5 --epochs 10000 | FileCheck %s
 ! RUN: python3 %S/compare_models.py --rtol 1e-3 --atol 1e-4 %t.reference.json %t.enzyme.json
 
