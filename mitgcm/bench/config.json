@@ -1,0 +1,669 @@
+{
+  "defaults": {
+    "repetitions": 5,
+    "run_root": "/dev/shm/mitgcm-ad-bench-$USER",
+    "warmups": 1,
+    "cpu": 2,
+    "sample_interval_s": 0.5,
+    "memory_limit_gb": null,
+    "run_memory_limit_gb": null,
+    "timed_patches": {
+      "data.pkg": {
+        "useGrdchk": ".FALSE."
+      },
+      "data": {
+        "PARM03:dumpFreq": "0.",
+        "PARM03:adjDumpFreq": "0.",
+        "PARM03:pChkptFreq": "0.",
+        "PARM03:chkptFreq": "0.",
+        "PARM03:dumpInitAndLast": ".FALSE.",
+        "PARM03:writePickupAtEnd": ".FALSE."
+      }
+    },
+    "fd_tolerance": 0.001
+  },
+  "compilers": {
+    "flang": {
+      "optfile": "linux_amd64_flang",
+      "modules": [],
+      "env": {
+        "FC": "$LLVM_PREFIX/bin/flang",
+        "CC": "$LLVM_PREFIX/bin/clang"
+      }
+    }
+  },
+  "variants": {
+    "fwd-flang": {
+      "kind": "fwd",
+      "compiler": "flang",
+      "setup": [
+        "tap",
+        "ad"
+      ],
+      "genmake": [],
+      "target": "",
+      "exe": "mitgcmuv"
+    },
+    "tap-flang": {
+      "kind": "tap",
+      "compiler": "flang",
+      "setup": "tap",
+      "genmake": [
+        "-tap"
+      ],
+      "target": "tap_adj",
+      "exe": "mitgcmuv_tap_adj"
+    },
+    "tapbin-flang": {
+      "kind": "tapbin",
+      "compiler": "flang",
+      "setup": "tap",
+      "genmake": [
+        "-tap"
+      ],
+      "target": "tap_adj",
+      "exe": "mitgcmuv_tap_adj",
+      "overlay": "tapenade-binomial-ckp"
+    },
+    "enz-flang": {
+      "kind": "enz",
+      "compiler": "flang",
+      "setup": "enz",
+      "enzyme": true,
+      "genmake": [
+        "-enzyme"
+      ],
+      "target": "enz_adj",
+      "exe": "mitgcmuv_enz_adj"
+    },
+    "enzckpt-flang": {
+      "kind": "enzckpt",
+      "compiler": "flang",
+      "setup": "enz",
+      "enzyme": true,
+      "genmake": [
+        "-enzyme"
+      ],
+      "target": "enz_adj",
+      "exe": "mitgcmuv_enz_adj",
+      "overlay": "enzyme-time-loop-rule",
+      "run_env": {
+        "ENZYME_CKPT_SNAPSHOTS": 40,
+        "ENZYME_CKPT_VERBOSE": 1
+      },
+      "gate_env": {
+        "ENZYME_CKPT_SNAPSHOTS": 2,
+        "ENZYME_CKPT_VERBOSE": 1
+      }
+    },
+    "tapnock-flang": {
+      "kind": "tapnock",
+      "compiler": "flang",
+      "setup": "tap",
+      "genmake": [
+        "-tap",
+        "-tap_extra",
+        "-defaultnocheckpoint -checkpoint \"active_read_xy active_read_xyz active_write_gen_rs active_write_xy active_write_xyz all_proc_die autodiff_inadmode_set autodiff_inadmode_unset bar_check barrier bling_min_val bling_read_pickup calc_oce_mxlayer cg2d cg2d_sr check_pickup ctrl_bound_2d ctrl_bound_3d debug_call debug_cs_corner_uv debug_enter debug_leave debug_msg debug_stats_rl diagnostics_count diagnostics_fill diagnostics_fill_rs diagnostics_fract_fill diagnostics_init_varia diagnostics_scale_fill diagnostics_switch_onoff diags_oceanic_surf_flux do_statevars_diags do_the_model_io do_write_pickup dummy_for_etan dummy_in_stepping exch0_rl exch1_rl exch1_rl_cube exch1_rs exch1_rs_cube exch1_uv_rl_cube exch1_uv_rs_cube exch2_rl1_cube exch2_rl2_cube exch2_rs1_cube exch2_rs2_cube exch_z_3d_rs exf_weight_sfx_diags fdate fill_halo_local_rl flush get_environment_variable getenv global_max_r8 global_sum_r8 global_sum_tile_rl ifnblnk mds_facef_read_rs mds_read_field mds_read_sec_xz mds_read_sec_yz mds_write_field mdsreadfield mdswritefield mnc_cw_add_vattr_text mnc_cw_add_vname mnc_cw_citer_setg mnc_cw_del_gname mnc_cw_del_vname mnc_cw_i_w_s mnc_cw_rl_r mnc_cw_rl_w mnc_cw_rl_w_offset mnc_cw_rl_w_s mnc_cw_rs_r mnc_cw_rs_w mnc_cw_rs_w_offset mnc_cw_rs_w_s mnc_cw_set_citer mnc_cw_set_udim mnc_file_close_all_matching mnc_update_time mon_calc_advcfl_glob mon_calc_advcfl_tile mon_printstats_rs mon_set_pref monitor plot_field_xyrs plot_field_xyzrl print_error print_message read_glvec_rl read_glvec_rs read_mflds_3d_rl read_mflds_check read_mflds_lev_rs read_mflds_set rw_get_suffix streamice_cg_solve streamice_dump system timer_start timer_stop turnoff_model_io write_fld_xy_rl write_fld_xy_rs write_fld_xyz_rl write_glvec_rs write_local_rl write_rec_3d_rl write_rec_xy_rl write_rec_xyz_rl\""
+      ],
+      "target": "tap_adj",
+      "exe": "mitgcmuv_tap_adj",
+      "description": "Tapenade without checkpointing of procedure calls (-defaultnocheckpoint): the whole run is taped, nothing is recomputed. The black boxes of tools/TAP_support/flow_tap and the routines with a hand-written adjoint stay checkpointed, because MITgcm provides only their joint-mode adjoints (X_b), not the split-mode X_fwd and X_bwd",
+      "gate_patches": {
+        "global_ocean.cs32x15": {
+          "data.pkg": {
+            "useDiagnostics": ".FALSE."
+          }
+        }
+      }
+    },
+    "tafmem-flang": {
+      "kind": "taf",
+      "compiler": "flang",
+      "setup": "ad",
+      "genmake": [],
+      "target": "adall",
+      "exe": "mitgcmuv_ad",
+      "overlay": "taf-store-all",
+      "optfile_append": [
+        "FFLAGS=\"$FFLAGS -mcmodel=medium\"",
+        "LIBS=\"$LIBS -Wl,--no-relax\""
+      ],
+      "description": "TAF adjoint with every time step in memory (tamc.h: nchklev_1 = TAF_NCHKLEV_1 at build time, outer levels 1), as MITgcm-AD v2 tuned TAF for its Table 3"
+    }
+  },
+  "variant_sets": {
+    "paper": [
+      "fwd-flang",
+      "tap-flang",
+      "tapbin-flang",
+      "enz-flang",
+      "enzckpt-flang"
+    ]
+  },
+  "experiments": {
+    "tutorial_tracer_adjsens": {
+      "dir": "tutorial_tracer_adjsens",
+      "code": {
+        "tap": "code_tap",
+        "enz": "code_enz",
+        "ad": "code_ad"
+      },
+      "input": {
+        "tap": [
+          "input_tap"
+        ],
+        "enz": [
+          "input_enz"
+        ],
+        "ad": [
+          "input_ad"
+        ]
+      },
+      "steps": {
+        "file": "data",
+        "key": "endTime",
+        "seconds_per_step": 86400.0
+      },
+      "test_steps": 4,
+      "paper_steps": null,
+      "sweep": [
+        4,
+        8,
+        16,
+        32,
+        64
+      ]
+    },
+    "global_oce_latlon.w_exf": {
+      "dir": "global_oce_latlon",
+      "code": {
+        "tap": "code_tap",
+        "ad": "code_ad",
+        "enz": "code_enz"
+      },
+      "input": {
+        "tap": [
+          "input_tap.w_exf",
+          "input_tap"
+        ],
+        "ad": [
+          "input_ad.w_exf",
+          "input_ad"
+        ],
+        "enz": [
+          "input_enz.w_exf",
+          "input_enz"
+        ]
+      },
+      "steps": {
+        "file": "data",
+        "key": "nTimeSteps"
+      },
+      "test_steps": 20,
+      "paper_steps": 100,
+      "sweep": [
+        5,
+        10,
+        20,
+        50,
+        100
+      ]
+    },
+    "global_ocean.cs32x15": {
+      "dir": "global_ocean.cs32x15",
+      "code": {
+        "tap": "code_tap",
+        "ad": "code_ad",
+        "enz": "code_enz"
+      },
+      "input": {
+        "tap": [
+          "input_tap"
+        ],
+        "ad": [
+          "input_ad"
+        ],
+        "enz": [
+          "input_enz"
+        ]
+      },
+      "steps": {
+        "file": "data",
+        "key": "nTimeSteps"
+      },
+      "test_steps": 5,
+      "paper_steps": 360,
+      "sweep": [
+        5,
+        10,
+        20,
+        45,
+        90,
+        180,
+        360
+      ],
+      "timed_patches": {
+        "data.pkg": {
+          "useDiagnostics": ".FALSE."
+        }
+      }
+    },
+    "tutorial_global_oce_biogeo": {
+      "dir": "tutorial_global_oce_biogeo",
+      "code": {
+        "tap": "code_tap",
+        "ad": "code_ad",
+        "enz": "code_enz"
+      },
+      "input": {
+        "tap": [
+          "input_tap"
+        ],
+        "ad": [
+          "input_ad"
+        ],
+        "enz": [
+          "input_enz"
+        ]
+      },
+      "steps": {
+        "file": "data",
+        "key": "nTimeSteps"
+      },
+      "test_steps": 4,
+      "paper_steps": 60,
+      "sweep": [
+        4,
+        8,
+        15,
+        30,
+        60
+      ]
+    },
+    "lab_sea": {
+      "dir": "lab_sea",
+      "code": {
+        "tap": "code_tap",
+        "ad": "code_ad",
+        "enz": "code_enz"
+      },
+      "input": {
+        "tap": [
+          "input_tap"
+        ],
+        "ad": [
+          "input_ad"
+        ],
+        "enz": [
+          "input_enz"
+        ]
+      },
+      "steps": {
+        "file": "data",
+        "key": "nTimeSteps"
+      },
+      "test_steps": 4,
+      "paper_steps": null,
+      "sweep": [
+        4,
+        8,
+        16,
+        32,
+        64
+      ],
+      "needs": [
+        "netcdf"
+      ]
+    },
+    "isomip": {
+      "dir": "isomip",
+      "code": {
+        "tap": "code_tap",
+        "ad": "code_ad",
+        "enz": "code_enz"
+      },
+      "input": {
+        "tap": [
+          "input_tap"
+        ],
+        "ad": [
+          "input_ad"
+        ],
+        "enz": [
+          "input_enz"
+        ]
+      },
+      "steps": {
+        "file": "data",
+        "key": "nTimeSteps"
+      },
+      "test_steps": 5,
+      "paper_steps": null,
+      "sweep": [
+        5,
+        10,
+        20,
+        40
+      ],
+      "needs": [
+        "netcdf"
+      ]
+    },
+    "global_oce_biogeo_bling": {
+      "dir": "global_oce_biogeo_bling",
+      "code": {
+        "tap": "code_tap",
+        "ad": "code_ad",
+        "enz": "code_enz"
+      },
+      "input": {
+        "tap": [
+          "input_tap"
+        ],
+        "ad": [
+          "input_ad"
+        ],
+        "enz": [
+          "input_enz"
+        ]
+      },
+      "steps": {
+        "file": "data",
+        "key": "nTimeSteps"
+      },
+      "test_steps": 4,
+      "paper_steps": null,
+      "sweep": [
+        4,
+        8,
+        16,
+        32
+      ],
+      "needs": [
+        "netcdf"
+      ]
+    },
+    "halfpipe_streamice": {
+      "dir": "halfpipe_streamice",
+      "code": {
+        "tap": "code_tap",
+        "ad": "code_ad",
+        "enz": "code_enz"
+      },
+      "input": {
+        "tap": [
+          "input_tap"
+        ],
+        "ad": [
+          "input_ad"
+        ],
+        "enz": [
+          "input_enz"
+        ]
+      },
+      "steps": {
+        "file": "data",
+        "key": "nTimeSteps"
+      },
+      "test_steps": 3,
+      "paper_steps": null,
+      "sweep": [
+        3,
+        6,
+        12,
+        24
+      ]
+    },
+    "global_oce_latlon": {
+      "dir": "global_oce_latlon",
+      "code": {
+        "tap": "code_tap",
+        "ad": "code_ad",
+        "enz": "code_enz"
+      },
+      "input": {
+        "tap": [
+          "input_tap"
+        ],
+        "ad": [
+          "input_ad"
+        ],
+        "enz": [
+          "input_enz"
+        ]
+      },
+      "steps": {
+        "file": "data",
+        "key": "nTimeSteps"
+      },
+      "test_steps": 4,
+      "paper_steps": null,
+      "sweep": [
+        4,
+        8,
+        16,
+        32,
+        64
+      ]
+    },
+    "tutorial_global_oce_optim": {
+      "dir": "tutorial_global_oce_optim",
+      "code": {
+        "ad": "code_ad",
+        "enz": "code_enz"
+      },
+      "input": {
+        "ad": [
+          "input_ad"
+        ],
+        "enz": [
+          "input_enz"
+        ]
+      },
+      "steps": {
+        "file": "data",
+        "key": "nTimeSteps"
+      },
+      "test_steps": 10,
+      "paper_steps": null,
+      "sweep": [
+        10,
+        20,
+        40,
+        80
+      ]
+    },
+    "global_ocean.90x40x15": {
+      "dir": "global_ocean.90x40x15",
+      "code": {
+        "ad": "code_ad",
+        "enz": "code_enz"
+      },
+      "input": {
+        "ad": [
+          "input_ad"
+        ],
+        "enz": [
+          "input_enz"
+        ]
+      },
+      "steps": {
+        "file": "data",
+        "key": "nTimeSteps"
+      },
+      "test_steps": 10,
+      "paper_steps": null,
+      "sweep": [
+        10,
+        20,
+        40,
+        80
+      ]
+    },
+    "bottom_ctrl_5x5": {
+      "dir": "bottom_ctrl_5x5",
+      "code": {
+        "ad": "code_ad",
+        "enz": "code_enz"
+      },
+      "input": {
+        "ad": [
+          "input_ad"
+        ],
+        "enz": [
+          "input_enz"
+        ]
+      },
+      "steps": {
+        "file": "data",
+        "key": "nTimeSteps"
+      },
+      "test_steps": 100,
+      "paper_steps": null,
+      "sweep": [
+        100,
+        200,
+        400,
+        800
+      ]
+    },
+    "1D_ocean_ice_column": {
+      "dir": "1D_ocean_ice_column",
+      "code": {
+        "ad": "code_ad",
+        "enz": "code_enz"
+      },
+      "input": {
+        "ad": [
+          "input_ad"
+        ],
+        "enz": [
+          "input_enz"
+        ]
+      },
+      "steps": {
+        "file": "data",
+        "key": "nTimeSteps"
+      },
+      "test_steps": 10,
+      "paper_steps": null,
+      "sweep": [
+        10,
+        20,
+        40,
+        80
+      ]
+    },
+    "obcs_ctrl": {
+      "dir": "obcs_ctrl",
+      "code": {
+        "ad": "code_ad",
+        "enz": "code_enz"
+      },
+      "input": {
+        "ad": [
+          "input_ad"
+        ],
+        "enz": [
+          "input_enz"
+        ]
+      },
+      "steps": {
+        "file": "data",
+        "key": "endTime",
+        "seconds_per_step": 1200.0
+      },
+      "test_steps": 4,
+      "paper_steps": null,
+      "sweep": [
+        4,
+        8,
+        16,
+        32,
+        64
+      ]
+    },
+    "hs94.1x64x5": {
+      "dir": "hs94.1x64x5",
+      "code": {
+        "ad": "code_ad",
+        "enz": "code_enz"
+      },
+      "input": {
+        "ad": [
+          "input_ad"
+        ],
+        "enz": [
+          "input_enz"
+        ]
+      },
+      "steps": {
+        "file": "data",
+        "key": "nTimeSteps"
+      },
+      "test_steps": 10,
+      "paper_steps": null,
+      "sweep": [
+        10,
+        20,
+        40,
+        80
+      ]
+    },
+    "offline_exf_seaice": {
+      "dir": "offline_exf_seaice",
+      "code": {
+        "ad": "code_ad",
+        "enz": "code_enz"
+      },
+      "input": {
+        "ad": [
+          "input_ad"
+        ],
+        "enz": [
+          "input_enz"
+        ]
+      },
+      "steps": {
+        "file": "data",
+        "key": "nTimeSteps"
+      },
+      "test_steps": 120,
+      "paper_steps": null,
+      "sweep": [
+        120,
+        240,
+        480
+      ]
+    },
+    "tutorial_dic_adjoffline": {
+      "dir": "tutorial_dic_adjoffline",
+      "code": {
+        "ad": "code_ad",
+        "enz": "code_enz"
+      },
+      "input": {
+        "ad": [
+          "input_ad"
+        ],
+        "enz": [
+          "input_enz"
+        ]
+      },
+      "steps": {
+        "file": "data",
+        "key": "nTimeSteps"
+      },
+      "test_steps": 5,
+      "paper_steps": null,
+      "sweep": [
+        5,
+        10,
+        20
+      ],
+      "needs": [
+        "netcdf"
+      ]
+    }
+  }
+}

@@ -1,0 +1,47 @@
+# Pinned sources of the benchmark toolchain. Sourced by the shell scripts.
+# Change a pin only together with a rebuild; results record these values.
+
+# LLVM main ab81f6f7b102 with the ThinLTO import fixes
+# llvm/llvm-project#229540 and #248573 (-import-critical-callees): branch
+# vc/enzyme-ci-thinlto-imports-ab81f6f7, the LLVM of the Enzyme CI of
+# EnzymeAD/MITgcm (.github/workflows/enzyme.yml).
+LLVM_REPO=https://github.com/vchuravy/llvm-project.git
+LLVM_REF=4833d6de9c3433ac5107697808264a69ccb70057
+
+# Enzyme main 1856e5531 with EnzymeAD/Enzyme#4001, #4008 and #4061 merged:
+# branch vc/perf-study-main.
+ENZYME_REPO=${ENZYME_REPO:-https://github.com/EnzymeAD/Enzyme.git}
+ENZYME_REF=92793f443c232914f77e33a40f438ef1ecc725f1
+
+# EnzymeAD/MITgcm, tag 2026-12-11 (EnzymeAD/MITgcm#32: the checkpointed time
+# loop of the Enzyme adjoint as an Enzyme custom rule).
+MITGCM_REPO=${MITGCM_REPO:-https://github.com/EnzymeAD/MITgcm.git}
+MITGCM_REF=30fd327c3f2d08c1f66ad4207bd73f93238bdd8c
+# Commits whose results count as results at MITGCM_REF.
+# e79b34e6da1a, the head of the pull request before it was merged, has the
+# same tree as the tag: the paper's numbers were measured there.
+MITGCM_EQUIV_REFS="e79b34e6da1a985dd245c6aadfd445b4ae0aa7d8"
+# a6cc3f0b539a differs from the tag only in tools/enzyme_ckpt_regions and
+# pkg/enzyme/enzyme_ckpt.c, which only the checkpointed Enzyme variants
+# (enzckpt-*) build: its results stay valid for every other variant.
+MITGCM_NOCKPT_EQUIV_REFS="a6cc3f0b539a7e20fe72e1edb6738c09305dceb8"
+
+TAPENADE_VERSION=3.16
+# Environment module with GCC (g++ for the LLVM build and the libstdc++ that
+# LLVM needs at run time); empty: use the GCC in PATH
+GNU_MODULE=${GNU_MODULE:-gnu14/14.2.0}
+
+# NetCDF for pkg/mnc (lab_sea, isomip, global_oce_biogeo_bling,
+# tutorial_dic_adjoffline): netcdf-c release tarball from
+# downloads.unidata.ucar.edu, built with flang
+# (toolchain/slurm/build_netcdf.sbatch).
+NETCDF_C_VERSION=4.9.3
+NETCDF_C_SHA256=a474149844e6144566673facf097fea253dc843c37bc0a7d3de047dc8adda5dd
+# netcdf-fortran: the archive of the GitHub tag. The Unidata release tarball
+# lacks fortran/netcdf_{expanded,eightbyte}_subset.F90, which a build against
+# a classic-only netcdf-c needs.
+NETCDF_FORTRAN_VERSION=4.6.2
+NETCDF_FORTRAN_SHA256=44cc7b5626b0b054a8503b8fe7c1b0ac4e0a79a69dad792c212454906a9224ca
+# GNU m4, a build tool of netcdf-c (ftp.gnu.org), for nodes that lack it
+M4_VERSION=1.4.19
+M4_SHA256=3be4a26d825ffdfda52a56fc43246456989a3630093cced3fbddf4771ee58a70
