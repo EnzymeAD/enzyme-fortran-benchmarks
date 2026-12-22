@@ -15,11 +15,16 @@
 # Tables are always generated.
 #
 # Environment: FIATS_PREFIX (Enzyme fiats checkout, default ./fiats-enzyme),
-# FIATS_MAIN (reference checkout, default ./fiats-main), ENZYME_BINARY_DIR
-# (default ../enzyme/build/flang/from_source), FLANG_CFG, FPM, BENCH_TASKSET.
+# EPOCHS (fiats epochs; default: each example's own, 200000 for addition and
+# 10000 otherwise), FIATS_MAIN (reference checkout, default ./fiats-main), ENZYME_BINARY_DIR
+# (default ../enzyme/build/flang/from_source), FLANG_CFG, FPM, BENCH_TASKSET,
+# FIATS_LTO (LTO mode of the Enzyme fiats build, default thin: the ThinLTO
+# pre-link pipeline does not vectorize or unroll, so Enzyme differentiates
+# scalar loops at link time and they are vectorized after AD; full LTO's
+# pre-link pipeline is the per-module O3 one).
 #
 # SUNDIALS and other lit benchmarks run from their lit Output directories. The
-# fiats benchmarks are fpm examples run in FIATS_PREFIX (-flto with the Enzyme
+# fiats benchmarks are fpm examples run in FIATS_PREFIX (-flto=FIATS_LTO with the Enzyme
 # Flang config) and FIATS_MAIN (plain). Timings always come from the Fortran
 # code: each run appends a LaTeX row to a --table-file.
 
@@ -42,8 +47,9 @@ BENCH_TASKSET="${BENCH_TASKSET:-}"
 FPM="${FPM:-fpm}"
 FIATS_PREFIX="${FIATS_PREFIX:-${REPO_ROOT}/fiats-enzyme}"
 FIATS_MAIN="${FIATS_MAIN:-${REPO_ROOT}/fiats-main}"
+FIATS_LTO="${FIATS_LTO:-thin}"
 ENZYME_BINARY_DIR="${ENZYME_BINARY_DIR:-${SUPER_REPO}/enzyme/build/flang/from_source}"
-export LD="/home/joe/tools/llvm-project/build-flang/bin/ld.lld"
+export LD="${LD:-$(command -v ld.lld)}"
 FLANG_CFG="${FLANG_CFG:-$(ls "${ENZYME_BINARY_DIR}/Enzyme/FlangEnzyme-"*.cfg 2>/dev/null | head -n1 || true)}"
 
 # Benchmarks in the order of their table rows.
@@ -146,19 +152,23 @@ if [ "${LIST_ONLY}" -eq 1 ]; then
   exit 0
 fi
 
-# Run one fiats example in a checkout (enzyme=1: -flto with the Enzyme Flang
+# Run one fiats example in a checkout (enzyme=1: -flto=FIATS_LTO with the Enzyme Flang
 # config; 0: plain reference), appending its LaTeX row to the row file.
 run_fpm() {
   local prefix="$1" example="$2" enzyme="$3" row_file="$4" flags="${OPT_LEVEL}"
   (
     cd "${prefix}"
     if [ "${enzyme}" = 1 ]; then
-      flags+=" -flto --config=${FLANG_CFG}" # also at compile time, for the FIR type annotations
-      export FLANG_CFG FPM_LDFLAGS="--config=${FLANG_CFG}"
+      flags+=" -flto=${FIATS_LTO} --config=${FLANG_CFG}" # also at compile time, for the FIR type annotations
+      export FLANG_CFG FPM_LDFLAGS="--config=${FLANG_CFG} -flto=${FIATS_LTO}"
     fi
+    # compile without LD_BIND_NOW: flang loads the Enzyme plugin, whose C API
+    # references resolve lazily; only the timed run binds eagerly
+    # (fpm build has no --example; it compiles all examples)
+    env -u LD_BIND_NOW "${FPM}" build --compiler flang --flag "${flags}"
     run_bench "${FPM}" run --example "${example}" --compiler flang --flag "${flags}" -- \
       --output-file "$(mktemp -u /tmp/fiats-bench-XXXXXX).json" \
-      --repetitions "${REPETITIONS}" --table-file "${row_file}"
+      --repetitions "${REPETITIONS}" ${EPOCHS:+--epochs "${EPOCHS}"} --table-file "${row_file}"
   )
 }
 
