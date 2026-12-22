@@ -3,7 +3,7 @@
 #
 # Usage: bench.sh [list|check|time] [options] [benchmark ...]
 #
-# Subcommands (the same vocabulary as the MITgcm harness, mitgcm/harness/paper_runs.sh):
+# Subcommands:
 #   list    list the discovered benchmarks and exit
 #   check   run the lit suite: build the dependencies and run every benchmark's
 #           RUN/CHECK lines (cmake --build <build-dir> --target bench-enzyme-fortran)
@@ -20,10 +20,10 @@
 # Positional arguments select benchmarks by substring match (e.g. "bratu").
 # "time" always generates the tables.
 #
-# Environment: FIATS_PREFIX (Enzyme fiats checkout, default ./fiats-enzyme),
+# Environment: FIATS_PREFIX (Enzyme fiats checkout, default ./dependencies/fiats-enzyme),
 # EPOCHS (fiats epochs; default: each example's own, 200000 for addition and
-# 10000 otherwise), FIATS_MAIN (reference checkout, default ./fiats-main), ENZYME_BINARY_DIR
-# (default ../enzyme/build/flang/from_source), FLANG_CFG, FPM, BENCH_TASKSET,
+# 10000 otherwise), FIATS_MAIN (reference checkout, default ./dependencies/fiats-main),
+# ENZYME_BINARY_DIR (default enzyme/build/), FLANG_CFG, FPM, BENCH_TASKSET,
 # FIATS_LTO (LTO mode of the Enzyme fiats build, default thin: the ThinLTO
 # pre-link pipeline does not vectorize or unroll, so Enzyme differentiates
 # scalar loops at link time and they are vectorized after AD; full LTO's
@@ -34,12 +34,9 @@
 # Flang config) and FIATS_MAIN (plain). Timings always come from the Fortran
 # code: each run appends a LaTeX row to a --table-file.
 
-# NOTE: The Fiats benchmarks here make use of the fiats-bench branch of Enzyme
-
 set -e
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SUPER_REPO="$(dirname "${REPO_ROOT}")"
 
 # Create a subdirectory for outputs that go in the paper
 mkdir -p "${REPO_ROOT}/paper"
@@ -52,10 +49,10 @@ ACTION_SET=0
 FILTERS=()
 BENCH_TASKSET="${BENCH_TASKSET:-}"
 FPM="${FPM:-fpm}"
-FIATS_PREFIX="${FIATS_PREFIX:-${REPO_ROOT}/fiats-enzyme}"
-FIATS_MAIN="${FIATS_MAIN:-${REPO_ROOT}/fiats-main}"
+FIATS_PREFIX="${FIATS_PREFIX:-${REPO_ROOT}/dependencies/fiats-enzyme}"
+FIATS_MAIN="${FIATS_MAIN:-${REPO_ROOT}/dependencies/fiats-main}"
 FIATS_LTO="${FIATS_LTO:-thin}"
-ENZYME_BINARY_DIR="${ENZYME_BINARY_DIR:-${SUPER_REPO}/enzyme/build/flang/from_source}"
+ENZYME_BINARY_DIR="${ENZYME_BINARY_DIR:-${REPO_ROOT}/enzyme/build}"
 export LD="${LD:-$(command -v ld.lld)}"
 FLANG_CFG="${FLANG_CFG:-$(ls "${ENZYME_BINARY_DIR}/Enzyme/FlangEnzyme-"*.cfg 2>/dev/null | head -n1 || true)}"
 

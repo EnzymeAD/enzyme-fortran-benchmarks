@@ -146,14 +146,14 @@ if(BENCH_NETCDF_INCLUDE_DIR AND BENCH_NETCDFF_LIBRARY AND BENCH_NETCDF_LIBRARY)
 endif()
 
 # The Fiats benchmarks run fpm examples inside the fiats submodules checked
-# out in-tree: fiats-enzyme (the enzyme-backprop branch, differentiation via
-# Enzyme) exposed to lit as %fiats, and fiats-main (the main branch,
+# out in-tree: dependencies/fiats-enzyme (the enzyme-backprop branch, differentiation via
+# Enzyme) exposed to lit as %fiats, and dependencies/fiats-main (the main branch,
 # hand-coded back-propagation) exposed as %fiatsMain for the baseline
 # comparison. Point FIATS_PREFIX/FIATS_MAIN_PREFIX at other fiats checkouts
 # to override them.
-set(FIATS_PREFIX "${CMAKE_CURRENT_SOURCE_DIR}/fiats-enzyme" CACHE PATH
+set(FIATS_PREFIX "${CMAKE_CURRENT_SOURCE_DIR}/dependencies/fiats-enzyme" CACHE PATH
     "Path to the fiats checkout with Enzyme back-propagation the Fiats benchmarks run in (default: the fiats-enzyme submodule)")
-set(FIATS_MAIN_PREFIX "${CMAKE_CURRENT_SOURCE_DIR}/fiats-main" CACHE PATH
+set(FIATS_MAIN_PREFIX "${CMAKE_CURRENT_SOURCE_DIR}/dependencies/fiats-main" CACHE PATH
     "Path to the fiats main checkout used as the baseline comparison (default: the fiats-main submodule)")
 foreach(fiats_dir FIATS_PREFIX FIATS_MAIN_PREFIX)
   if(NOT EXISTS "${${fiats_dir}}/fpm.toml")

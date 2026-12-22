@@ -38,10 +38,10 @@ tables and figures means using these versions.
   in `mitgcm/toolchain/toolchain.lock`.
 - **SUNDIALS**: the `dependencies/sundials` submodule at `312fc0f3` (v7.9.0),
   built by CMake, or an existing install via `-DSUNDIALS_PREFIX`.
-- **Fiats**: the `fiats-enzyme` submodule on branch `enzyme-backprop-timing`
-  (`a44d545b`, the Enzyme version) and the `fiats-main` submodule on branch
-  `main-timing` (`9385257`, the reference), overridable with `-DFIATS_PREFIX` /
-  `-DFIATS_MAIN_PREFIX`.
+- **Fiats**: the `dependencies/fiats-enzyme` submodule on branch
+  `enzyme-backprop-timing` (`a44d545b`, the Enzyme version) and the
+  `dependencies/fiats-main` submodule on branch `main-timing` (`9385257`, the
+  reference), overridable with `-DFIATS_PREFIX` / `-DFIATS_MAIN_PREFIX`.
 - **OpenAD/F**: the `OpenAD_2014-03-15.tgz` snapshot, downloaded at configure
   time and checked by SHA-256.
 - **MITgcm and its AD tools**: EnzymeAD/MITgcm tag `2026-12-11` (`30fd327c3f`;
@@ -167,5 +167,5 @@ template — what the case is, then `Layout`, `Pins`, `Running`, `Checks`,
 | Square (motivating timing example) | `cases/square/` | [README](cases/square/README.md) |
 | SUNDIALS (CVODE ODE examples) | `cases/sundials/` | [README](cases/sundials/README.md) |
 | OpenAD/F examples (box model, driven cavity, shallow water) | `cases/openad/` | [README](cases/openad/README.md) |
-| Fiats (learn-addition, learn-power-series, learn-saturated-mixing-ratio; run in the `fiats-enzyme` / `fiats-main` submodules) | `cases/fiats/` | [README](cases/fiats/README.md) |
+| Fiats (learn-addition, learn-power-series, learn-saturated-mixing-ratio; run in the `dependencies/fiats-enzyme` / `dependencies/fiats-main` submodules) | `cases/fiats/` | [README](cases/fiats/README.md) |
 | MITgcm adjoints (Enzyme, Tapenade, TAF; not part of the lit suite) | `mitgcm/` | [README](mitgcm/README.md) |

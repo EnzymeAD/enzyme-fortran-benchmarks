@@ -2,10 +2,13 @@
 	path = dependencies/sundials
 	url = https://github.com/llnl/sundials.git
 [submodule "fiats-main"]
-	path = fiats-main
+	path = dependencies/fiats-main
 	url = git@github.com:EnzymeAD/fiats.git
 	branch = main
 [submodule "fiats-enzyme"]
-	path = fiats-enzyme
+	path = dependencies/fiats-enzyme
 	url = git@github.com:EnzymeAD/fiats.git
 	branch = enzyme-backprop
+[submodule "enzyme-fiats"]
+	path = enzyme
+	url = https://github.com/EnzymeAD/Enzyme
