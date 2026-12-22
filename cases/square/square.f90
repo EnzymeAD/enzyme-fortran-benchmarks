@@ -65,9 +65,9 @@ program main
   end do
 
   ! Guard against the optimizer removing the calls
-  if (primal_acc /= 9.0 * 9.0) error stop "unexpected primal result"
-  if (ref_acc /= 9.0 * 6.0) error stop "unexpected reference result"
-  if (ad_acc /= 9.0 * 6.0) error stop "unexpected adjoint result"
+  if (primal_acc /= repetitions * 9.0) error stop "unexpected primal result"
+  if (ref_acc /= repetitions * 6.0) error stop "unexpected reference result"
+  if (ad_acc /= repetitions * 6.0) error stop "unexpected adjoint result"
 
   write(*, "(a,i0)") "repetitions: ", repetitions
   write(*, "(a40,es11.4)") "primal average wall time (s): ", sum(primal_times) / repetitions
