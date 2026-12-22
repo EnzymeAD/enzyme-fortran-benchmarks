@@ -56,15 +56,18 @@ compilation for SUNDIALS (see the paper, section "Benchmarks").
 
 ## Building
 
+First, navigate to the `enzyme` subdirectory and build Enzyme in a subdirectory
+`build` thereof.
+
 The benchmarks are driven by LLVM's [lit](https://llvm.org/docs/CommandGuide/lit.html)
-test runner, configured via CMake. Point the build at an Enzyme build tree
+test runner, configured via CMake. Point the build at the Enzyme build tree
 (with `-DENZYME_FORTRAN=ON`) and at the LLVM that Enzyme was built against:
 
 ```sh
 cmake -G Ninja -S . -B build \
   -DCMAKE_Fortran_COMPILER=flang \
   -DLLVM_DIR="$(spack find --format '{prefix}' llvm)/lib/cmake/llvm" \
-  -DEnzyme_BINARY_DIR=../enzyme/build/flang
+  -DEnzyme_BINARY_DIR=enzyme/build
 ```
 
 ## Running
