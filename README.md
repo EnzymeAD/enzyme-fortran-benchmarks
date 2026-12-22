@@ -20,7 +20,20 @@ This repository collects a variety of benchmarks for Enzyme's Fortran support.
     (`-DBENCH_OPENAD=OFF` skips it).
 - **System libraries**: [netCDF-Fortran](https://github.com/Unidata/netcdf-fortran)
   (with netCDF-C) for the OpenAD shallow water benchmark, found by CMake; the
-  benchmark is unsupported without it.
+   benchmark is unsupported without it.
+
+## Version pinning
+
+The numbers in `paper/main.tex` (section "Benchmarks") were produced at the pins below. The lit suite itself only needs an Enzyme build tree (see Dependencies), but reproducing the paper's tables and figures means using these versions.
+
+- **Enzyme**: `5ac414616c` (branch `fiats-bench` of EnzymeAD/Enzyme) for the Fiats benchmarks, and `92793f443c` (branch `vc/perf-study-main`) for the SUNDIALS and MITgcm benchmarks, as stated in `paper/main.tex`.
+- **LLVM/flang**: `4833d6de9c` on branch `vc/enzyme-ci-thinlto-imports-ab81f6f7` of `vchuravy/llvm-project` (LLVM main plus two ThinLTO import fixes), pinned in `mitgcm/toolchain/toolchain.lock`.
+- **SUNDIALS**: the `dependencies/sundials` submodule at `312fc0f3` (v7.9.0), built by CMake, or an existing install via `-DSUNDIALS_PREFIX`.
+- **Fiats**: the `fiats-enzyme` submodule on branch `enzyme-backprop-timing` (`a44d545b`, the Enzyme version) and the `fiats-main` submodule on branch `main-timing` (`9385257`, the reference), overridable with `-DFIATS_PREFIX` / `-DFIATS_MAIN_PREFIX`.
+- **OpenAD/F**: the `OpenAD_2014-03-15.tgz` snapshot, downloaded at configure time and checked by SHA-256.
+- **MITgcm and its AD tools**: EnzymeAD/MITgcm tag `2026-12-11` (`30fd327c3f`; the paper's runs used `e79b34e6da`, which has the same tree), Tapenade 3.16, TAF 6.8.11, netCDF-C 4.9.3 and netCDF-Fortran 4.6.2 — all pinned in `mitgcm/toolchain/toolchain.lock` and recorded in every MITgcm result JSON.
+
+All Fortran code was compiled with LLVM flang at `-O3`, except the SUNDIALS examples (`-O2`, no LTO); Enzyme was loaded through the `FlangEnzyme-<ver>.cfg` config file, applied at link time with ThinLTO for Fiats and MITgcm and during compilation for SUNDIALS (see `paper/main.tex`, section "Benchmarks").
 
 ## Building
 
