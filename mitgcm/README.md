@@ -8,15 +8,15 @@ This directory holds the harness behind the MITgcm numbers of the paper. It buil
     toolchain/env.sh           paths and modules (source it)
     toolchain/fetch.sh         sources, venv with cmake/ninja/lit, Tapenade
     toolchain/submit.sh        Slurm jobs: LLVM, then Enzyme; NetCDF
-    bench/config.json          experiments, variants, defaults
-    bench/paper_runs.sh        the runs behind the paper's numbers
-    bench/taf_runs.sh          the TAF runs, for a user with TAF
-    bench/submit.py            submit build / gradient check / timed-run jobs
-    bench/build.py             genmake2 + make for one (experiment, variant)
-    bench/run.py               gradient check run or timed runs
-    bench/measure.py           wall time, peak RSS, RSS timeline, tape files
-    bench/verify.py            gradients of the variants must agree
-    bench/collect.py           all timed runs -> results/runs.csv
+    harness/config.json          experiments, variants, defaults
+    harness/paper_runs.sh        the runs behind the paper's numbers
+    harness/taf_runs.sh          the TAF runs, for a user with TAF
+    harness/submit.py            submit build / gradient check / timed-run jobs
+    harness/build.py             genmake2 + make for one (experiment, variant)
+    harness/run.py               gradient check run or timed runs
+    harness/measure.py           wall time, peak RSS, RSS timeline, tape files
+    harness/verify.py            gradients of the variants must agree
+    harness/collect.py           all timed runs -> results/runs.csv
     overlays/NAME.py           source changes made at build time (overlays/README.md)
     analysis/paper_numbers.py  results -> the paper's tables and figure
 
@@ -41,19 +41,19 @@ Everything goes under `BENCH_ROOT`: `src/`, `build/`, `install/`, `venv/`, `work
     toolchain/submit.sh                         # LLVM, then Enzyme and NetCDF
     . toolchain/env.sh
 
-    bench/paper_runs.sh check    # builds and gradient checks
-    bench/paper_runs.sh time     # timed runs, for the variants that passed
-    bench/taf_runs.sh check      # TAF: needs a TAF licence (see below)
-    bench/taf_runs.sh time
+    harness/paper_runs.sh check    # builds and gradient checks
+    harness/paper_runs.sh time     # timed runs, for the variants that passed
+    harness/taf_runs.sh check      # TAF: needs a TAF licence (see below)
+    harness/taf_runs.sh time
 
     # once the jobs are done, on a compute node
     python3 analysis/paper_numbers.py OUT_DIR
 
-Each phase submits its jobs and returns. `bench/paper_runs.sh list` prints the plan. Single steps can be submitted with `bench/submit.py` (`build`, `gate`, `check`, `run`, `all`; see its `--help`). `GNU_MODULE` names the environment module that provides GCC for the LLVM build. Set it empty to use the GCC in `PATH`.
+Each phase submits its jobs and returns. `harness/paper_runs.sh list` prints the plan. Single steps can be submitted with `harness/submit.py` (`build`, `gate`, `check`, `run`, `all`; see its `--help`). `GNU_MODULE` names the environment module that provides GCC for the LLVM build. Set it empty to use the GCC in `PATH`.
 
 ### TAF
 
-TAF is commercial and runs as a service (`staf`), so the TAF numbers come from a user with a TAF licence. `bench/taf_runs.sh` runs them in that user's `BENCH_ROOT`. It can use another user's toolchain and MITgcm tree read-only (`BENCH_SHARED_ROOT`). Point `paper_numbers.py` at the TAF results with `BENCH_TAF_ROOT`:
+TAF is commercial and runs as a service (`staf`), so the TAF numbers come from a user with a TAF licence. `harness/taf_runs.sh` runs them in that user's `BENCH_ROOT`. It can use another user's toolchain and MITgcm tree read-only (`BENCH_SHARED_ROOT`). Point `paper_numbers.py` at the TAF results with `BENCH_TAF_ROOT`:
 
     BENCH_TAF_ROOT=/path/to/taf/bench-root python3 analysis/paper_numbers.py OUT_DIR
 
@@ -61,7 +61,7 @@ The TAF-generated code stays in that `BENCH_ROOT`; this repository contains none
 
 ## Checks
 
-Gradient checks run each set-up as shipped, with the gradient check on. `bench/verify.py` compares the cost function and the adjoint gradients between variants.
+Gradient checks run each set-up as shipped, with the gradient check on. `harness/verify.py` compares the cost function and the adjoint gradients between variants.
 
 ## What is measured
 
@@ -74,13 +74,13 @@ Each result is one JSON file. It records the node, the Slurm job, the pinned com
 
 | In the paper | Variants | Steps | Produced by |
 |---|---|---|---|
-| Table 3: TAF, Tapenade and Enzyme on the experiments of MITgcm-AD v2's Table 3 | `fwd-flang`, `tafmem-flang`, `tapbin-flang`, `enzckpt-flang` | 100, 360, 60 | `bench/taf_runs.sh`, `bench/paper_runs.sh` |
-| Table 4: overhead over the forward model, 17 experiments | `fwd-flang`, `tapbin-flang`, `enzckpt-flang` | the table row | `bench/paper_runs.sh` |
-| Figure 2: global_ocean.cs32x15 wall time and peak memory as the run grows | `fwd-flang`, `tap-flang`, `tapbin-flang`, `enz-flang`, `enzckpt-flang` | 5 to 360 | `bench/paper_runs.sh` |
-| Section 3.3 text: memory per step, Enzyme against Tapenade without checkpointing (1.84×, 1.36×) | `enz-flang`, `tapnock-flang` (lab_sea, global_oce_latlon.w_exf) | several | `bench/paper_runs.sh` |
+| Table 3: TAF, Tapenade and Enzyme on the experiments of MITgcm-AD v2's Table 3 | `fwd-flang`, `tafmem-flang`, `tapbin-flang`, `enzckpt-flang` | 100, 360, 60 | `harness/taf_runs.sh`, `harness/paper_runs.sh` |
+| Table 4: overhead over the forward model, 17 experiments | `fwd-flang`, `tapbin-flang`, `enzckpt-flang` | the table row | `harness/paper_runs.sh` |
+| Figure 2: global_ocean.cs32x15 wall time and peak memory as the run grows | `fwd-flang`, `tap-flang`, `tapbin-flang`, `enz-flang`, `enzckpt-flang` | 5 to 360 | `harness/paper_runs.sh` |
+| Section 3.3 text: memory per step, Enzyme against Tapenade without checkpointing (1.84×, 1.36×) | `enz-flang`, `tapnock-flang` (lab_sea, global_oce_latlon.w_exf) | several | `harness/paper_runs.sh` |
 | Section 3.3 text: our forward and TAF adjoint wall times | `fwd-flang`, `tafmem-flang` | 100, 360, 60 | as Table 3 (also in `table_tools.csv`) |
 
-The variants (`bench/config.json`), all built with flang:
+The variants (`harness/config.json`), all built with flang:
 
 | Variant | Adjoint | Time loop |
 |---|---|---|

@@ -33,7 +33,7 @@ config.suffixes = ['.f90']
 config.test_source_root = os.path.dirname(__file__)
 
 # test_exec_root: The root path where tests should be run.
-config.test_exec_root = os.path.join(config.bench_obj_root, 'benchmarks')
+config.test_exec_root = os.path.join(config.bench_obj_root, 'cases')
 
 # Tweak the PATH to include the tools dir and the scripts dir.
 base_paths = [config.llvm_tools_dir, config.environment['PATH']]

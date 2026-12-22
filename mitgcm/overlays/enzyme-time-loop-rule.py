@@ -8,7 +8,7 @@ model/inc's, with the #define before the closing #endif. Where the experiment
 has a code_enzckpt, the result must be identical to its file.
 
 The number of snapshots is a run-time setting (ENZYME_CKPT_SNAPSHOTS, the
-variant's run_env in bench/config.json).
+variant's run_env in harness/config.json).
 
 The rule stops with an error when OBSFIT is compiled in, so the overlay
 refuses those experiments. ECCO and PROFILES are supported since

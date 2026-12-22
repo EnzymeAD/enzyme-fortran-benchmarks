@@ -33,7 +33,7 @@ def sbatch(name, args, after=None, extra=()):
     if after:
         cmd.append("--dependency=afterok:" + ":".join(after))
     cmd += list(extra)
-    cmd.append(str(common.REPO / "bench" / "slurm" / "job.sbatch"))
+    cmd.append(str(common.REPO / "harness" / "slurm" / "job.sbatch"))
     cmd += args
     env = dict(os.environ, BENCH_REPO_DIR=str(common.REPO))
     job = subprocess.run(cmd, env=env, check=True, capture_output=True, text=True).stdout.strip()

@@ -14,7 +14,7 @@ ALLOW_TAMC_CHECKPOINTING, sets
 from the environment of the build, so that a run of up to TAF_NCHKLEV_1
 steps stores every step in memory and recomputes none. The tape of the inner
 loop is static storage of nchklev_1 steps: size it to the run
-(bench/taf_runs.sh does), not larger. If nchklev_1 steps do not fit in
+(harness/taf_runs.sh does), not larger. If nchklev_1 steps do not fit in
 memory, TAF_NCHKLEV_2 > 1 splits the run into nchklev_2 segments
 (two-level checkpointing, one forward recomputation of each segment).
 Both are recorded in build.json.

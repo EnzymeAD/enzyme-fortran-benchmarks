@@ -58,7 +58,7 @@ By default `build.sh` only configures and builds the dependencies; set
 `RUN_TESTS=1` to also run the lit suite. The suite is also registered with
 CTest, so `ctest --test-dir build` works too.
 
-Each benchmark is a `.f90` file under `benchmarks/` carrying `! RUN:` /
+Each benchmark is a `.f90` file under `cases/` carrying `! RUN:` /
 `! CHECK:` lit directives. The lit configuration provides the same
 substitutions as Enzyme's own Fortran tests (`%fc`, `%loadFortran`,
 `%loadEnzyme`, `%enzyme`, `%loadFlangEnzyme`, `%opt`, `%FileCheck`, ...), so
@@ -106,8 +106,8 @@ Every case lives in its own directory and has a `README.md` following the same t
 
 | Case | Directory | Details |
 |---|---|---|
-| Square (motivating timing example) | `benchmarks/square/` | [README](benchmarks/square/README.md) |
-| SUNDIALS (CVODE ODE examples) | `benchmarks/sundials/` | [README](benchmarks/sundials/README.md) |
-| OpenAD/F examples (box model, driven cavity, shallow water) | `benchmarks/openad/` | [README](benchmarks/openad/README.md) |
-| Fiats (learn-addition, learn-power-series, learn-saturated-mixing-ratio; run in the `fiats-enzyme` / `fiats-main` submodules) | `benchmarks/fiats/` | [README](benchmarks/fiats/README.md) |
+| Square (motivating timing example) | `cases/square/` | [README](cases/square/README.md) |
+| SUNDIALS (CVODE ODE examples) | `cases/sundials/` | [README](cases/sundials/README.md) |
+| OpenAD/F examples (box model, driven cavity, shallow water) | `cases/openad/` | [README](cases/openad/README.md) |
+| Fiats (learn-addition, learn-power-series, learn-saturated-mixing-ratio; run in the `fiats-enzyme` / `fiats-main` submodules) | `cases/fiats/` | [README](cases/fiats/README.md) |
 | MITgcm adjoints (Enzyme, Tapenade, TAF; not part of the lit suite) | `mitgcm/` | [README](mitgcm/README.md) |

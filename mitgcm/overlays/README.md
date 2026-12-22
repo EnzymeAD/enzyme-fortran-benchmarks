@@ -1,6 +1,6 @@
 # Source overlays
 
-A variant with `"overlay": NAME` in `bench/config.json` builds with a
+A variant with `"overlay": NAME` in `harness/config.json` builds with a
 generated directory as the first `-mods` directory, before the code
 directory of the experiment. `overlays/NAME.py` writes that directory at
 build time (`work/EXPERIMENT/VARIANT/overlay`) from the pinned MITgcm tree,
@@ -26,4 +26,4 @@ files used and the hashes of the files written.
   `nchklev_2 = TAF_NCHKLEV_2` (default 1) and the other levels 1. The
   variants add `-mcmodel=medium` and link with `--no-relax` (`optfile_append`)
   for tapes over 2 GB (w_exf at 100 steps: 9.5 GB of static storage).
-  Driven by `bench/taf_runs.sh`, for a user with a TAF licence.
+  Driven by `harness/taf_runs.sh`, for a user with a TAF licence.

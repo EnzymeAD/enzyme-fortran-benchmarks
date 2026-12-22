@@ -11,7 +11,7 @@ BENCH_REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 . "$BENCH_REPO/toolchain/toolchain.lock"
 
 # BENCH_INSTALL: the toolchain installs (LLVM, Enzyme, Tapenade, NetCDF);
-# another user can point it at an existing set (bench/taf_runs.sh)
+# another user can point it at an existing set (harness/taf_runs.sh)
 BENCH_INSTALL=${BENCH_INSTALL:-$BENCH_ROOT/install}
 export BENCH_ROOT BENCH_REPO BENCH_INSTALL
 export SRC_DIR=$BENCH_ROOT/src

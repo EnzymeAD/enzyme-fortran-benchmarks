@@ -3,7 +3,7 @@
 
 Usage: verify.py EXPERIMENT [VARIANT ...] [--tol 1e-6]
 
-Reads $BENCH_ROOT/results/EXPERIMENT/VARIANT/gate.json (bench/run.py --gate).
+Reads $BENCH_ROOT/results/EXPERIMENT/VARIANT/gate.json (harness/run.py --gate).
 The first variant is the reference (default: all adjoint variants that have a
 gate run; reference is the first in alphabetical order). The cost function
 and each adjoint gradient of the other variants must agree with the

@@ -2,7 +2,7 @@
 #SBATCH --nodes=1
 #SBATCH --exclusive
 #
-# One harness step on an exclusive compute node. Submitted by bench/submit.py:
+# One harness step on an exclusive compute node. Submitted by harness/submit.py:
 #   sbatch job.sbatch build.py EXPERIMENT VARIANT ...
 #   sbatch job.sbatch run.py EXPERIMENT VARIANT --steps N ...
 
@@ -13,4 +13,4 @@ echo "node $(hostname), job $SLURM_JOB_ID, $(date)"
 echo "command: $*"
 script=$1
 shift
-python3 "$BENCH_REPO_DIR/bench/$script" "$@"
+python3 "$BENCH_REPO_DIR/harness/$script" "$@"

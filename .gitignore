@@ -14,4 +14,4 @@ build.sh
 test.sh
 
 # The MITgcm harness configuration
-!mitgcm/bench/config.json
+!mitgcm/harness/config.json

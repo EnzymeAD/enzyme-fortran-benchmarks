@@ -22,7 +22,7 @@ def env_paths():
 
 
 def load_config():
-    with open(REPO / "bench" / "config.json") as f:
+    with open(REPO / "harness" / "config.json") as f:
         return json.load(f)
 
 
@@ -120,7 +120,7 @@ def provenance(paths):
         "netcdf_c_version": lock.get("NETCDF_C_VERSION"),
         "netcdf_fortran_version": lock.get("NETCDF_FORTRAN_VERSION"),
         "harness_rev": git_rev(REPO),
-        "config_sha": file_sha(REPO / "bench" / "config.json"),
+        "config_sha": file_sha(REPO / "harness" / "config.json"),
     }
 
 

@@ -123,10 +123,10 @@ run_bench() {
   "${prefix[@]}" "$@"
 }
 
-# Lit exec root: ${BUILD_DIR}/benchmarks/benchmarks/<group>/Output/<name>.f90.tmp2
-EXEC_ROOT="${BUILD_DIR}/benchmarks/benchmarks"
+# Lit exec root: ${BUILD_DIR}/cases/cases/<group>/Output/<name>.f90.tmp2
+EXEC_ROOT="${BUILD_DIR}/cases/cases"
 if [ ! -d "${EXEC_ROOT}" ]; then
-  echo "No benchmark outputs under ${EXEC_ROOT}; run the lit suite first (./test.sh)." >&2
+  echo "No benchmark outputs under ${EXEC_ROOT}; run the lit suite first (RUN_TESTS=1 ./build.sh, or: cmake --build ${BUILD_DIR} --target bench-enzyme-fortran)." >&2
   exit 1
 fi
 

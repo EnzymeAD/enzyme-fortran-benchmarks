@@ -114,7 +114,7 @@ add_custom_target(bench-sundials-deps
   DEPENDS ${BENCH_SUNDIALS_DEP_TARGET})
 
 # The OpenAD benchmarks build examples shipped with the OpenAD/F tool
-# (benchmarks/openad). Download the last OpenAD snapshot once at configure time
+# (cases/openad). Download the last OpenAD snapshot once at configure time
 # and unpack those examples into the build tree; they are exposed to lit as
 # %openad. Set BENCH_OPENAD=OFF to skip them, e.g. without network access.
 option(BENCH_OPENAD "Download the OpenAD/F examples for the OpenAD benchmarks" ON)
@@ -216,4 +216,4 @@ add_test(
   NAME bench-enzyme-fortran-lit
   COMMAND ${LLVM_EXTERNAL_LIT} -sv ${CMAKE_CURRENT_BINARY_DIR})
 
-add_subdirectory(benchmarks)
+add_subdirectory(cases)

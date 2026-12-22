@@ -6,7 +6,7 @@ Usage:
   run.py EXPERIMENT VARIANT --steps N [--reps R] [--warmups W] [--keep]
 
 --gate   One run of the set-up as shipped (gradient check on). The output is
-         kept for bench/verify.py. Not a timing.
+         kept for harness/verify.py. Not a timing.
 --steps  Timed runs with N time steps and the gradient check off, so that
          an adjoint run is one forward and one reverse sweep.
 
@@ -17,7 +17,7 @@ defaults.run_root (/dev/shm, a RAM disk: the nodes have no local disk) and
 run there, so that no run reads or writes the shared file system while it
 is timed. Results go to
 $BENCH_ROOT/results/EXPERIMENT/VARIANT/. Run inside a Slurm job
-(bench/submit.py run ...).
+(harness/submit.py run ...).
 """
 
 import argparse
@@ -186,7 +186,7 @@ def main():
     run_root = Path(os.path.expandvars(os.environ.get("BENCH_RUN_ROOT") or dflt.get("run_root") or ""))
     if str(run_root) and run_root.exists():
         # left over by a run that did not finish; each job has its node to
-        # itself (bench/submit.py), so nothing else uses it
+        # itself (harness/submit.py), so nothing else uses it
         shutil.rmtree(run_root)
 
     # The run directories go next to the input directories of the experiment

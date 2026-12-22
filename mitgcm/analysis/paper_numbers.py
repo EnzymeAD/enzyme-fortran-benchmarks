@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The MITgcm numbers of the paper, from the result files of the runs of
-bench/paper_runs.sh at the pins of toolchain/toolchain.lock.
+harness/paper_runs.sh at the pins of toolchain/toolchain.lock.
 
 Writes to OUT_DIR:
   table_tools.csv, table_mitgcm.csv
@@ -40,20 +40,20 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "bench"))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "harness"))
 import common  # noqa: E402
 
 GIB = 2 ** 20  # maxrss is in kB
 
 # Table 3 of the paper (tab:bench:tapenade): the experiments and step counts
 # of Table 3 of MITgcm-AD v2. The TAF results (tafmem-flang: every step in
-# memory) come from BENCH_TAF_ROOT (bench/taf_runs.sh, run by a user with
+# memory) come from BENCH_TAF_ROOT (harness/taf_runs.sh, run by a user with
 # TAF), over our forward runs.
 AD_V2 = [("global_oce_latlon.w_exf", "global\\_with\\_exf", 100),
          ("global_ocean.cs32x15", "global\\_ocean.cs32x15", 360),
          ("tutorial_global_oce_biogeo", "global\\_oce\\_biogeo", 60)]
 # Table 4 of the paper (tab:bench:mitgcm): the rows in the paper's order and their step counts
-# (bench/paper_runs.sh).
+# (harness/paper_runs.sh).
 ROWS = [("tutorial_tracer_adjsens", 64), ("tutorial_global_oce_optim", 80),
         ("global_ocean.90x40x15", 80), ("bottom_ctrl_5x5", 800),
         ("1D_ocean_ice_column", 80), ("global_oce_latlon", 64),
@@ -214,7 +214,7 @@ def main():
     failed = defaultdict(int)
     ckpt = defaultdict(list)     # (experiment, steps) -> rule reports
     gates = {}
-    # TAF results come from the run of a user with TAF (bench/taf_runs.sh):
+    # TAF results come from the run of a user with TAF (harness/taf_runs.sh):
     # BENCH_TAF_ROOT, only its tafmem-* variants (the forward model is ours)
     taf_root = os.environ.get("BENCH_TAF_ROOT")
     paths_json = sorted((paths["BENCH_ROOT"] / "results").glob("*/*/*.json"))

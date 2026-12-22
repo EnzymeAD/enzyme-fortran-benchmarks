@@ -3,8 +3,8 @@
 # toolchain/toolchain.lock. Two phases, run from the harness checkout on the
 # cluster's login node:
 #
-#   bench/paper_runs.sh check   builds and gradient checks of every variant
-#   bench/paper_runs.sh time    timed runs, for the variants whose gradient
+#   harness/paper_runs.sh check   builds and gradient checks of every variant
+#   harness/paper_runs.sh time    timed runs, for the variants whose gradient
 #                               check passed (results/EXP/VARIANT/gate.json)
 #
 # What each number needs:
@@ -77,8 +77,8 @@ case "${1:-}" in
   check)
     # forward variants have no gradient check: build them only
     plan | while read -r exp v steps; do
-      if test "${v%%-*}" = fwd; then bench/submit.py build "$exp" "$v"
-      else bench/submit.py gate "$exp" "$v"; fi
+      if test "${v%%-*}" = fwd; then harness/submit.py build "$exp" "$v"
+      else harness/submit.py gate "$exp" "$v"; fi
     done ;;
   time)
     plan | while read -r exp v steps; do
@@ -97,7 +97,7 @@ print(r['ok'] and (p['mitgcm_rev'] in sys.argv[2].split() or (p['mitgcm_rev'] in
              "$g" "$MITGCM_REF ${MITGCM_EQUIV_REFS:-}" "$LLVM_REF" "$ENZYME_REF" "${MITGCM_NOCKPT_EQUIV_REFS:-}" 2>/dev/null || echo False)
         if test "$ok" != True; then echo "skip $exp $v: no passing gradient check at the pins"; continue; fi
       fi
-      bench/submit.py run "$exp" "$v" --steps $steps
+      harness/submit.py run "$exp" "$v" --steps $steps
     done ;;
   *)
     sed -n '2,17p' "$0"; exit 2 ;;

@@ -5,7 +5,7 @@ Usage: build.py EXPERIMENT VARIANT [--jobs N] [--keep]
 
 The build tree is $BENCH_ROOT/work/EXPERIMENT/VARIANT/build. The record
 (build.json: times, flags, compiler version, commits) is written next to it.
-Run it inside a Slurm job (bench/submit.py build ...).
+Run it inside a Slurm job (harness/submit.py build ...).
 """
 
 import argparse
@@ -64,7 +64,7 @@ def build_script(paths, exp_cfg, var_cfg, comp_cfg, build, jobs, mem_limit_gb, o
     lines.append('export PATH="%s/bin:$PATH"' % paths["TAPENADE_HOME"])
     # time the source-transformation tools through shims that come first in PATH
     lines.append('export AD_TOOL_TIMES="%s"' % (build.parent / "ad_tool_times.txt"))
-    lines.append('export PATH="%s:$PATH"' % (common.REPO / "bench" / "shims"))
+    lines.append('export PATH="%s:$PATH"' % (common.REPO / "harness" / "shims"))
     lines.append("cd %s" % shlex.quote(str(build)))
     # As testreport and tools/ci/run_enzyme_test.sh: an experiment whose
     # preprocessed source extends beyond column 72 says so in build/genmake_local.

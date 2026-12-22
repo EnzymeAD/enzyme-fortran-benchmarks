@@ -9,15 +9,15 @@
 # Run from the login node, one phase at a time; each phase submits Slurm
 # jobs (one exclusive node each) and returns. "status" shows how far it got.
 #
-#   bench/taf_runs.sh preflight  checks staf, paths and the Slurm account
+#   harness/taf_runs.sh preflight  checks staf, paths and the Slurm account
 #                                (on a compute node)
-#   bench/taf_runs.sh smoke      build and gradient check of global_with_exf
+#   harness/taf_runs.sh smoke      build and gradient check of global_with_exf
 #                                (about 10 minutes)
-#   bench/taf_runs.sh check      build and gradient check of all three
-#   bench/taf_runs.sh time       timed runs (5 + 1 warm-up) at the step
+#   harness/taf_runs.sh check      build and gradient check of all three
+#   harness/taf_runs.sh time       timed runs (5 + 1 warm-up) at the step
 #                                counts of the paper, for the builds whose
 #                                gradient check passed; the forward model too
-#   bench/taf_runs.sh status     results so far; writes BENCH_ROOT/taf-report.tar.gz
+#   harness/taf_runs.sh status     results so far; writes BENCH_ROOT/taf-report.tar.gz
 #                                (all records and logs, no generated code)
 #
 # Variant: tafmem-flang keeps every time step in memory (tamc.h nchklev_1 =
@@ -70,9 +70,9 @@ submit_gates() {  # EXPERIMENT...
       # gradient check runs again (no second TAF run)
       if test "$(build_ok "$exp" "$v" $(levels "$exp" "$steps"))" = True; then
         echo "$exp $v: built, gradient check only"
-        bench/submit.py check "$exp" "$v"
+        harness/submit.py check "$exp" "$v"
       else
-        env $(levels "$exp" "$steps") bench/submit.py gate "$exp" "$v"
+        env $(levels "$exp" "$steps") harness/submit.py gate "$exp" "$v"
       fi
     done
   done
@@ -121,12 +121,12 @@ case "${1:-}" in
   time)
     echo "$ROWS" | while read -r exp steps; do
       test -n "$exp" || continue
-      bench/submit.py all "$exp" "$FWD" --steps "$steps"
+      harness/submit.py all "$exp" "$FWD" --steps "$steps"
       for v in $VARIANTS; do
         if test "$(gate_ok "$exp" "$v")" != True; then
-          echo "skip $exp $v: no passing gradient check (bench/taf_runs.sh check)"; continue
+          echo "skip $exp $v: no passing gradient check (harness/taf_runs.sh check)"; continue
         fi
-        bench/submit.py run "$exp" "$v" --steps "$steps"
+        harness/submit.py run "$exp" "$v" --steps "$steps"
       done
     done ;;
   status)
