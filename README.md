@@ -88,6 +88,18 @@ sanitizers off, link-time randomization (ASLR) disabled (`LD_BIND_NOW=1`), and o
 processes with `taskset`, e.g. `BENCH_TASKSET=0-7 ./bench.sh`. The SUNDIALS
 dependency is also built with all of its sanitizer options explicitly off.
 
+## Measurement methodology
+
+All cases follow the same methodology (the paper's "Hardware and methodology" section), so their numbers are comparable; each case's README records where it deviates.
+
+- **Node**: each measurement is a single process pinned to one core on a dedicated node (a Slurm-exclusive node for MITgcm). The paper's numbers come from nodes with two 14-core Intel Xeon E5-2695 v3 (Haswell, hyper-threading off) and 62 GiB of memory, running Rocky Linux 9 — the node type of MITgcm-AD v2.
+- **Compilation**: LLVM flang at `-O3`, except the SUNDIALS examples (`-O2`, no LTO); Enzyme applied during compilation for SUNDIALS and at link time with ThinLTO for Fiats and MITgcm, via the `FlangEnzyme-<ver>.cfg` config file.
+- **Warm-up and repetitions**: one warm-up run, then five repetitions; the reported statistic is the median wall time (plus peak resident memory for MITgcm). `bench.sh` passes `-r N` (default 5); standalone programs may default to a different count (see each case's README).
+- **Determinism**: timed runs have address-space randomization disabled (`setarch -R`) and eager symbol binding (`LD_BIND_NOW=1`), with optional CPU pinning via `taskset` (`BENCH_TASKSET`); address sanitizers are off everywhere, including in the SUNDIALS dependency build.
+- **Run location and output**: MITgcm runs from a RAM disk with model output turned off; timed runs disable the gradient check, so an adjoint run is one forward and one reverse sweep.
+- **What is measured**: wall time in all cases — in-code with `system_clock` for the lit benchmarks (SUNDIALS, Fiats, square, OpenAD), externally for MITgcm (`measure.py`: median wall time, peak RSS, RSS timeline, Tapenade tape files).
+- **Checks before timing**: gradients are validated first — MITgcm's gradient check against finite differences, OpenAD against finite differences and OpenAD's own gradient, Fiats model weights to 1e-3, SUNDIALS solutions to 1e-5 and assembled Jacobians to 1e-12; see each case's `Checks` section.
+
 ## Benchmarks
 
 Every case lives in its own directory and has a `README.md` following the same template — what the case is, then `Layout`, `Pins`, `Running`, `Checks`, `What is measured` and `Paper outputs` (the tables/figures it feeds into the `paper/` checkout) — so the cases stay comparable.
