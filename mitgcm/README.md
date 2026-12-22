@@ -49,7 +49,7 @@ Everything goes under `BENCH_ROOT`: `src/`, `build/`, `install/`, `venv/`, `work
     # once the jobs are done, on a compute node
     python3 analysis/paper_numbers.py OUT_DIR
 
-Each phase submits its jobs and returns. `harness/paper_runs.sh list` prints the plan. Single steps can be submitted with `harness/submit.py` (`build`, `gate`, `check`, `run`, `all`; see its `--help`). `GNU_MODULE` names the environment module that provides GCC for the LLVM build. Set it empty to use the GCC in `PATH`.
+Each phase submits its jobs and returns. The `list`/`check`/`time` subcommand vocabulary matches `../bench.sh`, which drives the lit-suite cases the same way. `harness/paper_runs.sh list` prints the plan. Single steps can be submitted with `harness/submit.py` (`build`, `gate`, `check`, `run`, `all`; see its `--help`). `GNU_MODULE` names the environment module that provides GCC for the LLVM build. Set it empty to use the GCC in `PATH`.
 
 ### TAF
 

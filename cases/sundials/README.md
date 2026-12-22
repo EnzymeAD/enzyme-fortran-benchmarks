@@ -14,7 +14,7 @@ SUNDIALS submodule at `312fc0f3` (v7.9.0); the paper's numbers used Enzyme `9279
 
 ## Running
 
-The lit configuration exposes the built SUNDIALS through `%sundialsFortran` (Fortran `.mod` include path) and `%sundialsLibs` (link flags, with rpath). Run via the top-level lit suite, or timed with `./bench.sh sundials` (filters: `./bench.sh bratu`, `./bench.sh robertson`). Compiled at `-O2` without LTO, Enzyme applied during compilation.
+The lit configuration exposes the built SUNDIALS through `%sundialsFortran` (Fortran `.mod` include path) and `%sundialsLibs` (link flags, with rpath). Run via the top-level lit suite (`./bench.sh check`), or timed with `./bench.sh time sundials` (filters: `./bench.sh time bratu`, `./bench.sh time robertson`). Compiled at `-O2` without LTO, Enzyme applied during compilation.
 
 ## Checks
 

@@ -14,7 +14,7 @@ Three training examples from the [Fiats](https://github.com/EnzymeAD/fiats) neur
 
 ## Running
 
-Differentiation happens at link time: `-flto` (ThinLTO by default, `FIATS_LTO` for `bench.sh`) via `--flag`, plus the Flang Enzyme config file (`FlangEnzyme-<ver>.cfg`, exposed as `%flangEnzymeConfig`, passed to flang at link time via `FPM_LDFLAGS=--config=...`). Run via the top-level lit suite (the `RUN:` lines pass `--repetitions 5 --epochs 10000`), or timed in both checkouts with `./bench.sh fiats`, which passes `-r N` as `--repetitions N`, `--epochs $EPOCHS` if `EPOCHS` is set (otherwise each example's own default), and a scratch `--table-file`. The optimisation level is selected with `-O`/`--opt-level` (default `-O3`).
+Differentiation happens at link time: `-flto` (ThinLTO by default, `FIATS_LTO` for `bench.sh`) via `--flag`, plus the Flang Enzyme config file (`FlangEnzyme-<ver>.cfg`, exposed as `%flangEnzymeConfig`, passed to flang at link time via `FPM_LDFLAGS=--config=...`). Run via the top-level lit suite (the `RUN:` lines pass `--repetitions 5 --epochs 10000`), or timed in both checkouts with `./bench.sh time fiats`, which passes its `--reps N` as `--repetitions N` to the examples, `--epochs $EPOCHS` if `EPOCHS` is set (otherwise each example's own default), and a scratch `--table-file`. The optimisation level is selected with `-O`/`--opt-level` (default `-O3`).
 
 ## Checks
 

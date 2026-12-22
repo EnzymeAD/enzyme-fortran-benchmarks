@@ -1,18 +1,24 @@
 #!/bin/bash
 # Run the Enzyme Fortran benchmarks and generate their LaTeX tables.
 #
-# Usage: bench.sh [options] [benchmark ...]
+# Usage: bench.sh [list|check|time] [options] [benchmark ...]
+#
+# Subcommands (the same vocabulary as the MITgcm harness, mitgcm/harness/paper_runs.sh):
+#   list    list the discovered benchmarks and exit
+#   check   run the lit suite: build the dependencies and run every benchmark's
+#           RUN/CHECK lines (cmake --build <build-dir> --target bench-enzyme-fortran)
+#   time    run the benchmarks from their lit Output directories and write the
+#           LaTeX tables (default)
 #
 # Options:
-#   -r, --repetitions N   repetitions passed to each benchmark's in-code timer
-#   -O, --opt-level OPT   optimisation level for the fiats examples (default: -O3)
-#   -b, --build-dir DIR   CMake build directory (default: ./build)
-#   -c, --cpu LIST        pin benchmark runs with taskset (default: BENCH_TASKSET)
-#   -l, --list            list the discovered benchmarks and exit
-#   -h, --help            show this help
+#   -r, --reps N        repetitions passed to each benchmark's in-code timer (default: 5)
+#   -O, --opt-level OPT optimisation level for the fiats examples (default: -O3)
+#   -b, --build-dir DIR CMake build directory (default: ./build)
+#   -c, --cpu LIST      pin benchmark runs with taskset (default: BENCH_TASKSET)
+#   -h, --help          show this help
 #
 # Positional arguments select benchmarks by substring match (e.g. "bratu").
-# Tables are always generated.
+# "time" always generates the tables.
 #
 # Environment: FIATS_PREFIX (Enzyme fiats checkout, default ./fiats-enzyme),
 # EPOCHS (fiats epochs; default: each example's own, 200000 for addition and
@@ -41,7 +47,8 @@ mkdir -p "${REPO_ROOT}/paper"
 REPETITIONS=5
 OPT_LEVEL="-O3"
 BUILD_DIR="${REPO_ROOT}/build"
-LIST_ONLY=0
+ACTION="time"
+ACTION_SET=0
 FILTERS=()
 BENCH_TASKSET="${BENCH_TASKSET:-}"
 FPM="${FPM:-fpm}"
@@ -68,7 +75,7 @@ usage() { sed -n '2,/^$/p' "${BASH_SOURCE[0]}" | sed '$d'; }
 while [ $# -gt 0 ]; do
   case "$1" in -?=* | --*=*) set -- "${1%%=*}" "${1#*=}" "${@:2}" ;; esac # split --opt=value
   case "$1" in
-  -r | --repetitions)
+  -r | --reps)
     REPETITIONS="${2:?$1 requires a value}"
     shift 2
     ;;
@@ -85,7 +92,8 @@ while [ $# -gt 0 ]; do
     shift 2
     ;;
   -l | --list)
-    LIST_ONLY=1
+    ACTION="list"
+    ACTION_SET=1
     shift
     ;;
   -h | --help)
@@ -103,11 +111,21 @@ while [ $# -gt 0 ]; do
     exit 1
     ;;
   *)
-    FILTERS+=("$1")
+    if [ "${ACTION_SET}" -eq 0 ] && [[ "${1}" == list || "${1}" == check || "${1}" == time ]]; then
+      ACTION="${1}"
+      ACTION_SET=1
+    else
+      FILTERS+=("${1}")
+    fi
     shift
     ;;
   esac
 done
+
+if [ "${ACTION}" = check ]; then
+  cmake --build "${BUILD_DIR}" --target bench-enzyme-fortran
+  exit $?
+fi
 
 # Benchmarking setup: disable address space layout randomization (ASLR) for
 # the child process via setarch -R (the machine-wide kernel.randomize_va_space
@@ -126,7 +144,7 @@ run_bench() {
 # Lit exec root: ${BUILD_DIR}/cases/cases/<group>/Output/<name>.f90.tmp2
 EXEC_ROOT="${BUILD_DIR}/cases/cases"
 if [ ! -d "${EXEC_ROOT}" ]; then
-  echo "No benchmark outputs under ${EXEC_ROOT}; run the lit suite first (RUN_TESTS=1 ./build.sh, or: cmake --build ${BUILD_DIR} --target bench-enzyme-fortran)." >&2
+  echo "No benchmark outputs under ${EXEC_ROOT}; run the lit suite first (./bench.sh check, or RUN_TESTS=1 ./build.sh)." >&2
   exit 1
 fi
 
@@ -147,7 +165,7 @@ selected() {
   return 1
 }
 
-if [ "${LIST_ONLY}" -eq 1 ]; then
+if [ "${ACTION}" = list ]; then
   for b in "${BENCHMARKS[@]}"; do selected "${b}" && echo "${b}"; done
   exit 0
 fi

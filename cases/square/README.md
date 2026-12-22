@@ -13,7 +13,7 @@ No external dependencies; needs only the Enzyme build tree (`-DENZYME_FORTRAN=ON
 
 ## Running
 
-Via the top-level lit suite (`RUN_TESTS=1 ./build.sh`) or timed directly with `./bench.sh square`. The `RUN:` line passes 9 repetitions; standalone the program defaults to 9 and accepts `[repetitions]` as its first argument.
+Via the top-level lit suite (`./bench.sh check`, or `RUN_TESTS=1 ./build.sh`) or timed directly with `./bench.sh time square`. The `RUN:` line passes 9 repetitions; standalone the program defaults to 9 and accepts `[repetitions]` as its first argument.
 
 ## Checks
 

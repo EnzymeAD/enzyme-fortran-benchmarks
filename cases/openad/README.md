@@ -15,7 +15,7 @@ The OpenAD/F `OpenAD_2014-03-15.tgz` snapshot, downloaded at configure time and 
 
 ## Running
 
-Via the top-level lit suite, or timed with `./bench.sh openad` (filters: `./bench.sh box`, `./bench.sh driven`, `./bench.sh shallow`). They build with full LTO through FlangEnzyme's config file (`REQUIRES: flangenzyme_lld`; needs the `LLDEnzyme` plugin and `ld.lld`). The shallow water benchmark additionally needs netCDF-Fortran (found by CMake; the benchmark is unsupported without it).
+Via the top-level lit suite (`./bench.sh check`), or timed with `./bench.sh time openad` (filters: `./bench.sh time box`, `./bench.sh time driven`, `./bench.sh time shallow`). They build with full LTO through FlangEnzyme's config file (`REQUIRES: flangenzyme_lld`; needs the `LLDEnzyme` plugin and `ld.lld`). The shallow water benchmark additionally needs netCDF-Fortran (found by CMake; the benchmark is unsupported without it).
 
 ## Checks
 
@@ -23,7 +23,7 @@ Each benchmark checks its gradient against finite differences before timing it, 
 
 ## What is measured
 
-In-code `system_clock` timings; standalone the harness defaults to 9 repetitions (first argument), `bench.sh` passes `-r N` (default 5).
+In-code `system_clock` timings; standalone the harness defaults to 9 repetitions (first argument), `bench.sh` passes `--reps N` (default 5).
 
 ## Paper outputs
 
