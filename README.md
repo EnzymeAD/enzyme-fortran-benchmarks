@@ -79,12 +79,10 @@ use an existing SUNDIALS install instead, configure with
 
 ### Timing benchmarks
 
-The Fortran program itself times repeated calls with `system_clock` (repetition
-count passed as the first command-line argument, default 9) and prints
-average/minimum wall times and the adjoint/primal ratio, e.g.:
+The Fortran program itself times repeated calls with `system_clock` (repetition count passed as the first command-line argument: default 5 for the SUNDIALS benchmarks — the five repetitions reported in the paper — and 9 for the `square` and OpenAD benchmarks) and prints average/minimum wall times and the adjoint/primal ratio, e.g.:
 
 ```
-repetitions: 9
+repetitions: 5
 primal average wall time (ms):     0.000038
 adjoint average wall time (ms):     0.000027
 primal minimum wall time (ms):     0.000026
@@ -95,10 +93,7 @@ average adjoint / primal time ratio:   0.7185
 The lit `RUN:` line compiles the benchmark with Enzyme loaded, runs it, and
 `FileCheck`s the printed timings.
 
-The helper script `bench.sh` runs the compiled benchmarks directly from their
-lit `Output` directories. It discovers every benchmark automatically and
-accepts name filters (`./bench.sh bratu`) and a repetition count
-(`-r/--repetitions N`, default 9). See `./bench.sh --help`.
+The helper script `bench.sh` runs the compiled benchmarks directly from their lit `Output` directories. It discovers every benchmark automatically and accepts name filters (`./bench.sh bratu`) and a repetition count (`-r/--repetitions N`, default 5, matching the five repetitions of the paper). See `./bench.sh --help`.
 
 For reproducible timings, `bench.sh` runs every benchmark with address
 sanitizers off, link-time randomization (ASLR) disabled (`LD_BIND_NOW=1`), and optional CPU binding: set `BENCH_TASKSET` to a CPU list to pin the benchmark
